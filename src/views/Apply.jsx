@@ -7,6 +7,14 @@ import Mascot from "../components/Mascot.jsx";
 // The single admission form. Collects the full registration up front so the
 // student record is complete on Accept. (After login, a parent can update only
 // a few contact fields; identity fields stay frozen.)
+// Admissions window: the Apply form stays closed until this date (local time),
+// then it reopens by itself. Set APPLY_REOPEN to a past date to open immediately.
+const APPLY_REOPEN = "2027-01-01";          // reopens in January 2027
+const APPLY_REOPEN_LABEL = "January 2027";  // shown to parents on the closed screen
+function applyClosed() {
+  try { return new Date() < new Date(APPLY_REOPEN + "T00:00:00"); } catch (e) { return false; }
+}
+
 export default function Apply({ onSubmit }) {
   const [f, setF] = useState(EMPTY_STUDENT);
   const [err, setErr] = useState("");
@@ -57,6 +65,24 @@ export default function Apply({ onSubmit }) {
         </div>
         <button className="btnP" onClick={() => setDone(false)} style={{ margin: "0 auto" }}>Submit another application</button>
       </div>
+    );
+  }
+
+  if (applyClosed()) {
+    return (
+      <>
+        <SectionTitle eyebrow="Admissions" title="Applications closed" />
+        <div className="card" style={{ padding: 26, textAlign: "center" }}>
+          <Mascot size={92} style={{ margin: "0 auto 10px" }} />
+          <h3 style={{ fontFamily: "'Plus Jakarta Sans',sans-serif", fontWeight: 800, fontSize: 20, margin: "4px 0 10px" }}>Admissions are closed for now</h3>
+          <p className="para" style={{ margin: "0 auto 10px", maxWidth: 380 }}>
+            Thank you for your interest in KTN Digital Online School! New admissions are paused at the moment and will reopen in <b>{APPLY_REOPEN_LABEL}</b>.
+          </p>
+          <p className="para" style={{ margin: "0 auto", maxWidth: 380, fontSize: 13, color: "var(--inkSoft)" }}>
+            Please check back then. For any questions, write to us at ktndigitalonlineschool@gmail.com.
+          </p>
+        </div>
+      </>
     );
   }
 
