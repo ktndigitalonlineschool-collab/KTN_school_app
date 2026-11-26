@@ -3,21 +3,20 @@ import Icon from "../data/icons.jsx";
 import Mascot from "../components/Mascot.jsx";
 import SectionTitle from "../components/SectionTitle.jsx";
 import { TT_ORDER, TT, DAYCOL } from "../data/content";
-import { classCancelledToday } from "../lib/util";
 import * as store from "../lib/store";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export default function Classes({ grade, onGrade }) {
   const [extra, setExtra] = useState([]);
-  const [cls, setCls] = useState({});
   useEffect(() => {
-    if (grade === "Extra Classes") { setExtra([]); setCls({}); return; }
+    if (grade === "Extra Classes") { setExtra([]); return; }
     store.listTimetableExtra(grade).then(setExtra).catch(() => setExtra([]));
-    store.listClassLinksByGrade(grade).then(setCls).catch(() => setCls({}));
   }, [grade]);
+  // Public page shows the timetable only — never the live class link. Students
+  // get the "Join class" button inside their own portal after signing in.
   const rows = extra.length
-    ? extra.map((r) => ({ subject: r.subject, teacher: r.teacher, day: r.day, time: r.time, link: r.link }))
+    ? extra.map((r) => ({ subject: r.subject, teacher: r.teacher, day: r.day, time: r.time }))
     : (TT[grade] || []).map((r) => ({ subject: r[0], teacher: r[1], day: r[2], time: r[3] }));
   const today = DAYS[new Date().getDay()];
 
@@ -49,33 +48,19 @@ export default function Classes({ grade, onGrade }) {
                     <span style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 15, fontWeight: 700, color: "var(--ink)" }}>{row.subject}</span>
                     {isToday && <span style={{ fontSize: 10, fontWeight: 800, color: "#fff", background: "var(--azure)", padding: "2px 8px", borderRadius: 999 }}>TODAY</span>}
                   </div>
-                  <div style={{ fontSize: 12.5, color: "var(--inkSoft)", marginTop: 2, display: "flex", alignItems: "center", gap: 5 }}>
-                    <Icon name="users" size={13} color="#52617A" sw={2.2} />{row.teacher}
-                  </div>
                 </div>
                 <div style={{ textAlign: "right", flexShrink: 0 }}>
                   <span style={{ display: "inline-block", fontSize: 11.5, fontWeight: 800, color: "#fff", background: col, padding: "3px 10px", borderRadius: 999 }}>{row.day}</span>
                   <div style={{ fontSize: 12, color: "var(--inkSoft)", fontWeight: 600, marginTop: 4, whiteSpace: "nowrap" }}>{row.time}</div>
                 </div>
               </div>
-              {(() => {
-                const cl = cls[row.subject];
-                if (classCancelledToday(cl)) return (
-                  <div style={{ marginTop: 12, background: "#FCEDEC", color: "#C0392B", borderRadius: 12, padding: "10px 12px", fontSize: 12.5, fontWeight: 600 }}>🚫 No class, {cl.reason || "cancelled by the teacher"}</div>
-                );
-                const link = (cl && cl.link) || row.link;
-                return link ? (
-                  <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-                    <a href={link} target="_blank" rel="noopener noreferrer" className="btnP" style={{ flex: 1, justifyContent: "center", textDecoration: "none", background: "#1E9E5A" }}>
-                      <Icon name="globe" size={15} color="#fff" sw={2.4} /> Join class
-                    </a>
-                    <button className="btnGhost" onClick={() => { try { navigator.clipboard.writeText(link); } catch (e) {} }} title="Copy link" style={{ padding: "10px 12px", border: "1px solid var(--line)" }}><Icon name="copy" size={15} color="#2F6BFF" /></button>
-                  </div>
-                ) : null;
-              })()}
             </div>
           );
         })}
+      </div>
+      <div className="card" style={{ marginTop: 14, background: "var(--tintBlue)", border: "none", padding: "12px 14px", display: "flex", alignItems: "center", gap: 10, color: "#1B327E", fontSize: 12.5, fontWeight: 600 }}>
+        <Icon name="globe" size={16} color="#2F6BFF" />
+        <span>Students join their live classes from the <b>student portal</b> after logging in — the class link is private to enrolled students.</span>
       </div>
       <div style={{ height: 8 }} />
     </>

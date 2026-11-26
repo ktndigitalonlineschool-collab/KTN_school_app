@@ -43,8 +43,10 @@ service cloud.firestore {
       allow read: if true;
       allow write: if isAdmin();
     }
+    // Live class links are private to signed-in users (students/teachers),
+    // never public — the public schedule must not expose them.
     match /classlinks/{id} {
-      allow read: if true;
+      allow read: if signedIn();
       allow write: if isTeacher() || isAdmin();
     }
     // ---- Ebooks (textbooks per grade) ----
