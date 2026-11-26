@@ -24,10 +24,22 @@ import { hasFirebase } from "./lib/firebase";
 import { subscribeAuth, signOutUser, getDemoSession } from "./lib/auth";
 import * as store from "./lib/store";
 import { notifySchool, sendApplicantConfirmation } from "./lib/drive";
+import { initGA, trackPage } from "./lib/analytics";
 
 export default function App() {
   const [session, setSession] = useState(hasFirebase ? undefined : getDemoSession());
   const [screen, setScreen] = useState("site"); // "site" | "login" | "signup"
+
+  useEffect(() => { initGA(); }, []);
+
+  // Count a page view for sign-in / sign-up and for each portal (admin/teacher/
+  // student). Public-site tabs are tracked inside PublicSite below.
+  useEffect(() => {
+    if (session === undefined) return;
+    if (session && session.role) { trackPage("/portal/" + session.role, session.role + " portal"); return; }
+    if (screen === "login") trackPage("/login", "Login");
+    else if (screen === "signup") trackPage("/signup", "Sign up");
+  }, [session, screen]);
 
   useEffect(() => {
     if (!hasFirebase) return;
@@ -116,6 +128,9 @@ function PublicSite({ onSignIn }) {
     store.listNews().then(setNews).catch(() => {});
     store.getSiteContent().then(setSite).catch(() => {});
   }, []);
+
+  // Count a page view each time the public tab changes (Home, About, Classes…).
+  useEffect(() => { trackPage(tab === "home" ? "/" : "/" + tab, tab); }, [tab]);
 
   function go(next) { setTab(next); if (mainRef.current) mainRef.current.scrollTop = 0; }
   async function submitApply(record) {
