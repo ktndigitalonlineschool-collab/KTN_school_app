@@ -14,24 +14,6 @@ const HIGHLIGHTS = [
   ["spark", "Dance, music, art & more", "#EAF7EF", "#1E9E5A"],
 ];
 
-function useCountUp(target, run) {
-  const [n, setN] = useState(run ? 0 : target);
-  useEffect(() => {
-    if (!run) { setN(target); return; }
-    let raf;
-    const t0 = performance.now();
-    const dur = 1300;
-    const tick = (now) => {
-      const p = Math.min(1, (now - t0) / dur);
-      setN(Math.round(target * (1 - Math.pow(1 - p, 3))));
-      if (p < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [target, run]);
-  return n;
-}
-
 export default function Home({ news, site, onGo, onLightbox }) {
   const ROT = site && site.taglines && site.taglines.length ? site.taglines : ROTATING;
   const TEACHLIST = site && site.teach && site.teach.length ? site.teach : TEACH;
@@ -42,11 +24,11 @@ export default function Home({ news, site, onGo, onLightbox }) {
   const rotRef = useRef(null);
   const voiceRef = useRef(null);
 
-  const years = useCountUp(6, false);
-  const students = useCountUp(100, false);
-  const grades = useCountUp(7, false);
+  // KTN opened in 2019, so "years strong" counts up by itself each year.
+  // An admin can still override it via Admin → Content (site.stats.years).
+  const yearsSince = Math.max(1, new Date().getFullYear() - 2019);
   const sd = (site && site.stats) || {};
-  const st = { years: sd.years || "6", students: sd.students || "100+", grades: sd.grades || "7", free: sd.free || "Free" };
+  const st = { years: sd.years || String(yearsSince), students: sd.students || "100+", grades: sd.grades || "7", free: sd.free || "Free" };
 
   useEffect(() => {
     if (reduce) return;
