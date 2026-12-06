@@ -87,6 +87,14 @@ export async function findStudentByRoll(roll) {
   const list = await listStudents();
   return (list || []).find((s) => normRoll(s.rollNumber || s.code) === r) || null;
 }
+// The school year a student is re-registering FOR. Re-registration for the next
+// year opens late in the prior year, so Nov/Dec already count as next year.
+// (Dec 2026 -> 2027.)
+export function regYear(d = new Date()) {
+  const y = d.getFullYear();
+  return d.getMonth() >= 10 ? y + 1 : y; // Nov (10) / Dec (11) -> next year
+}
+
 // Set status=inactive for every active student not re-registered for `year`
 // (i.e. whose enrolledYear doesn't match). Returns how many were deactivated.
 export async function deactivateNotEnrolled(year) {
@@ -120,12 +128,14 @@ export async function findStudentByCode(code) {
 }
 // Teachers read only their own grade(s); this grade-scoped query respects that.
 export async function listStudentsByGrade(grade) {
+  // Teachers' rosters (attendance, marks, assignments) use this — deactivated
+  // (not re-registered) students must not appear there.
   if (hasFirebase) {
     const snap = await getDocs(query(collection(db, "students"), where("grade", "==", grade)));
-    return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    return snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((s) => s.status !== "inactive");
   }
   const list = lsSeeded("ktn_students", SEED_STUDENTS);
-  return list.filter((s) => s.grade === grade);
+  return list.filter((s) => s.grade === grade && s.status !== "inactive");
 }
 export async function setStudentUid(id, uid) {
   if (hasFirebase) { await setDoc(doc(db, "students", id), { uid }, { merge: true }); return; }

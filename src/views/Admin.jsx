@@ -160,7 +160,7 @@ function Students() {
     if (hasFirebase && password.length < 6) { setErr("Enter a password of at least 6 characters for the login."); return; }
     setBusy(true);
     try {
-      const profile = { ...form, name: form.name.trim(), email: form.email.trim(), rollNumber: roll.trim(), status: "enrolled", enrolledYear: new Date().getFullYear(), reapplyAt: new Date().toISOString() };
+      const profile = { ...form, name: form.name.trim(), email: form.email.trim(), rollNumber: roll.trim(), status: "enrolled", enrolledYear: store.regYear(), reapplyAt: new Date().toISOString() };
       const rec = await store.addStudent(profile);
       if (hasFirebase) await createStudentAccount({ email: profile.email, password, studentId: rec.id, name: rec.name, grade: rec.grade });
       setList((l) => [...(l || []), rec]);
@@ -185,10 +185,10 @@ function Students() {
     finally { setPromoting(false); }
   }
   async function toggleFreeze(s) { const frozen = !s.frozen; await store.updateStudent(s.id, { frozen }); setList((l) => l.map((x) => (x.id === s.id ? { ...x, frozen } : x))); }
-  async function reactivate(s) { const y = new Date().getFullYear(); const ts = new Date().toISOString(); await store.updateStudent(s.id, { status: "enrolled", enrolledYear: y, reapplyAt: ts }); setList((l) => l.map((x) => (x.id === s.id ? { ...x, status: "enrolled", enrolledYear: y, reapplyAt: ts } : x))); }
+  async function reactivate(s) { const y = store.regYear(); const ts = new Date().toISOString(); await store.updateStudent(s.id, { status: "enrolled", enrolledYear: y, reapplyAt: ts }); setList((l) => l.map((x) => (x.id === s.id ? { ...x, status: "enrolled", enrolledYear: y, reapplyAt: ts } : x))); }
   async function runDeactivate() {
     setDeactConfirm(false); setCsvBusy(true); setCsvMsg("");
-    try { const n = await store.deactivateNotEnrolled(new Date().getFullYear()); setList(await store.listStudents()); setCsvMsg(`Deactivated ${n} student${n === 1 ? "" : "s"} who haven't re-registered this year.`); }
+    try { const n = await store.deactivateNotEnrolled(store.regYear()); setList(await store.listStudents()); setCsvMsg(`Deactivated ${n} student${n === 1 ? "" : "s"}. They'll reappear automatically as they re-apply for ${store.regYear()}.`); }
     finally { setCsvBusy(false); }
   }
 
@@ -316,8 +316,8 @@ function Students() {
     return true;
   };
   const filtered = (list || []).filter(match);
-  const CURRENT_YEAR = new Date().getFullYear();
-  const notReReg = (list || []).filter((s) => s.status !== "inactive" && String(s.enrolledYear || "") !== String(CURRENT_YEAR));
+  const REG_YEAR = store.regYear();
+  const notReReg = (list || []).filter((s) => s.status !== "inactive" && String(s.enrolledYear || "") !== String(REG_YEAR));
   const graduated = filtered.filter((s) => s.grade === "Graduated");
   const special = filtered.filter((s) => s.grade === "Extra only");
   const unassigned = filtered.filter((s) => !s.grade || (!GRADES.includes(s.grade) && s.grade !== "Graduated" && s.grade !== "Extra only"));
@@ -406,13 +406,13 @@ function Students() {
       </div>
 
       <div className="card" style={{ padding: 14, marginBottom: 16, background: "var(--tintAmber)", border: "none" }}>
-        <div style={{ fontSize: 13, color: "#8A5A12", fontWeight: 800, marginBottom: 4 }}>End of year, deactivate non-re-registered students</div>
+        <div style={{ fontSize: 13, color: "#8A5A12", fontWeight: 800, marginBottom: 4 }}>Start of {REG_YEAR}, deactivate everyone not yet re-registered</div>
         <div style={{ fontSize: 12, color: "#6B4409", marginBottom: 10, lineHeight: 1.45 }}>
-          After re-registration closes, press this to deactivate everyone who hasn't re-registered for <b>{CURRENT_YEAR}</b>. They're hidden from this list and blocked from logging in until they re-apply (still in exports, and findable by search). {notReReg.length > 0 ? <b>{notReReg.length} not re-registered.</b> : "Everyone is re-registered."}
+          Press this once at the start of the year to deactivate every student who hasn't re-registered for <b>{REG_YEAR}</b> yet (at the start, that's all of them). They're hidden from this page and from teachers, and blocked from logging in — then each one <b>reappears automatically</b> the moment you accept their re-application. They stay in exports and are findable by search meanwhile. {notReReg.length > 0 ? <b>{notReReg.length} active student{notReReg.length === 1 ? "" : "s"} not yet re-registered for {REG_YEAR}.</b> : "All active students are re-registered — any deactivated ones return as they re-apply."}
         </div>
         {!deactConfirm ? (
           <button className="btnGhost" onClick={() => setDeactConfirm(true)} disabled={csvBusy || notReReg.length === 0} style={{ color: "#B4541E", fontWeight: 700, fontSize: 13, border: "1px solid #E7C39B", opacity: notReReg.length === 0 ? 0.5 : 1 }}>
-            <Icon name="logout" size={14} color="#B4541E" sw={2.3} /> Deactivate not-re-registered
+            <Icon name="logout" size={14} color="#B4541E" sw={2.3} /> Deactivate not-yet-re-registered
           </button>
         ) : (
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
@@ -573,7 +573,7 @@ function Admissions() {
     try {
       const fields = {
         name: a.name || a.student, grade: a.grade || "", status: "enrolled", frozen: false,
-        enrolledYear: new Date().getFullYear(), // marks them re-registered for this year
+        enrolledYear: store.regYear(), // marks them re-registered for this school year
         reapplyAt: new Date().toISOString(), // when this (re-)application was accepted
         nationality: a.nationality || "", gender: a.gender || "", dob: a.dob || "",
         location: a.location || "", emergencyContact: a.emergencyContact || "", postalAddress: a.postalAddress || "",
