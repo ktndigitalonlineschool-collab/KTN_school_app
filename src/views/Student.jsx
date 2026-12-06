@@ -28,6 +28,7 @@ export default function Student({ user }) {
   const [marks, setMarks] = useState([]);
   const [att, setAtt] = useState([]);
   const [tt, setTt] = useState([]);
+  const [dayFilter, setDayFilter] = useState("");
   const [news, setNews] = useState([]);
   const [asg, setAsg] = useState([]);
   const [subs, setSubs] = useState({});
@@ -53,16 +54,20 @@ export default function Student({ user }) {
       store.getStudent(user.id).catch(() => null),
       user.grade ? store.listEbooksByGrade(user.grade).catch(() => []) : Promise.resolve([]),
       store.listAllSyllabus().catch(() => []),
-    ]).then(([m, a, t, n, ag, sb, cl, rec, eb, syl]) => {
+      store.getTimetable("Extra Classes").catch(() => []),
+    ]).then(([m, a, t, n, ag, sb, cl, rec, eb, syl, tx]) => {
       if (!live) return;
-      setMarks(m); setAtt(a); setTt(t); setNews(n); setAsg(ag); setSubs(sb); setCls(cl); setMe(rec);
+      setMarks(m); setAtt(a); setNews(n); setAsg(ag); setSubs(sb); setCls(cl); setMe(rec);
       setEbooks(eb || []); setLoading(false);
       // Also load textbooks for the student's extra / language classes (e.g. "Tamil Level 1").
       const extra = Array.isArray(rec && rec.extra) ? rec.extra : (Array.isArray(user.extra) ? user.extra : []);
       const mine = [user.grade, ...extra].filter(Boolean);
-      // Syllabus: my grade's subjects, plus any extra/language class I'm enrolled in.
+      // Name-match helper used for extra/language classes.
       const nrm = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
       const ne = extra.map(nrm).filter(Boolean);
+      // Weekly schedule: the student's grade classes + their extra/language classes.
+      const extraRows = (tx || []).filter((r) => { const ns = nrm(r.subject); return ns && ne.some((e) => e === ns || e.startsWith(ns) || ns.startsWith(e)); });
+      setTt([...(t || []), ...extraRows]);
       setSyllabus((syl || []).filter((s) => {
         if (s.grade && s.grade === user.grade) return true;
         if (!s.grade) { const ns = nrm(s.subject); return ns && ne.some((e) => e === ns || e.startsWith(ns) || ns.startsWith(e)); }
@@ -140,6 +145,44 @@ export default function Student({ user }) {
   const today = DAYS[new Date().getDay()];
   const DAY_ORDER = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const weekRows = [...tt].sort((a, b) => DAY_ORDER.indexOf(a.day) - DAY_ORDER.indexOf(b.day));
+  const todayRows = weekRows.filter((r) => r.day === today);
+  const weekShown = dayFilter ? weekRows.filter((r) => r.day === dayFilter) : weekRows;
+
+  function classCard(r, key) {
+    const cl = cls[r.subject];
+    const cancelled = classCancelledToday(cl);
+    const link = (cl && cl.link) || r.link;
+    const isToday = r.day === today;
+    const col = DAYCOL[r.day] || "#2F6BFF";
+    return (
+      <div key={key} className="card" style={{ padding: 14, marginBottom: 8, borderColor: isToday ? "var(--azure)" : "var(--line)", boxShadow: isToday ? "0 6px 18px -10px rgba(47,107,255,.4)" : undefined }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <div style={{ width: 44, height: 44, borderRadius: 13, background: "var(--tintBlue)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icon name="book" size={20} color="#2F6BFF" sw={2.2} /></div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+              <span style={{ fontFamily: "'Plus Jakarta Sans',sans-serif", fontWeight: 700, fontSize: 15 }}>{r.subject}</span>
+              {isToday && <span style={{ fontSize: 9.5, fontWeight: 800, color: "#fff", background: "var(--azure)", padding: "2px 7px", borderRadius: 999 }}>TODAY</span>}
+            </div>
+            <div style={{ fontSize: 12, color: "var(--inkSoft)", marginTop: 1 }}>{r.teacher} · {r.time}</div>
+          </div>
+          <span style={{ fontSize: 10.5, fontWeight: 800, color: "#fff", background: col, padding: "3px 9px", borderRadius: 999, flexShrink: 0 }}>{r.day}</span>
+        </div>
+        {cancelled ? (
+          <div style={{ marginTop: 10, background: "#FCEDEC", color: "#C0392B", borderRadius: 12, padding: "10px 12px", fontSize: 12.5, fontWeight: 600 }}>
+            🚫 No class, {cl.reason || "cancelled by the teacher"}
+          </div>
+        ) : link ? (
+          <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+            <a href={link} target="_blank" rel="noopener noreferrer" className="btnP" style={{ flex: 1, justifyContent: "center", textDecoration: "none", background: "#1E9E5A" }}><Icon name="globe" size={15} color="#fff" sw={2.4} /> Join class</a>
+            <button className="btnGhost" onClick={() => { try { navigator.clipboard.writeText(link); } catch (e) {} }} title="Copy link" style={{ padding: "10px 12px", border: "1px solid var(--line)" }}><Icon name="copy" size={15} color="#2F6BFF" /></button>
+            <button className="btnGhost" onClick={() => addClassToCalendar({ subject: r.subject, teacher: r.teacher, day: r.day, time: r.time, link })} title="Add to phone calendar (reminds 1 hr & 15 min before)" style={{ padding: "10px 12px", border: "1px solid var(--line)" }}><Icon name="calendar" size={15} color="#2F6BFF" /></button>
+          </div>
+        ) : (
+          <button className="btnGhost" onClick={() => addClassToCalendar({ subject: r.subject, teacher: r.teacher, day: r.day, time: r.time, link: "" })} style={{ marginTop: 10, color: "var(--azure)", fontWeight: 600, fontSize: 12.5, display: "inline-flex", alignItems: "center", gap: 6 }}><Icon name="calendar" size={14} color="#2F6BFF" /> Add to calendar (reminds 1 hr & 15 min before)</button>
+        )}
+      </div>
+    );
+  }
   const pinned = news.find((n) => n.pinned) || news[0];
 
   if (loading) return <p className="para" style={{ marginTop: 20 }}>Loading your dashboard…</p>;
@@ -176,48 +219,33 @@ export default function Student({ user }) {
       </div>
 
       {tab === "today" && (<>
+      {/* TODAY'S CLASSES */}
+      <h3 className="h2" style={{ margin: "22px 0 10px" }}>Today's classes <span style={{ fontSize: 12, color: "var(--inkSoft)", fontWeight: 600 }}>· {today}</span></h3>
+      {todayRows.length === 0 ? (
+        <div className="card" style={{ padding: 18, textAlign: "center", color: "var(--inkSoft)", fontSize: 14 }}>
+          No classes today. Enjoy your day! 🎉
+        </div>
+      ) : todayRows.map((r, i) => classCard(r, "today-" + i))}
+
       {/* THIS WEEK'S CLASSES */}
-      <h3 className="h2" style={{ margin: "22px 0 10px" }}>This week's classes</h3>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, margin: "24px 0 10px" }}>
+        <h3 className="h2" style={{ margin: 0 }}>This week's classes</h3>
+        {weekRows.length > 0 && (
+          <select value={dayFilter} onChange={(e) => setDayFilter(e.target.value)} className="input"
+            style={{ margin: 0, width: "auto", fontSize: 13, padding: "7px 10px", fontWeight: 600 }}>
+            <option value="">All days</option>
+            {DAY_ORDER.filter((d) => weekRows.some((r) => r.day === d)).map((d) => <option key={d} value={d}>{d}</option>)}
+          </select>
+        )}
+      </div>
       {weekRows.length === 0 ? (
         <div className="card" style={{ padding: 20, textAlign: "center", color: "var(--inkSoft)", fontSize: 14 }}>
           <Mascot size={72} style={{ margin: "0 auto 6px" }} />
           <div>No classes scheduled yet.</div>
         </div>
-      ) : weekRows.map((r, i) => {
-        const cl = cls[r.subject];
-        const cancelled = classCancelledToday(cl);
-        const link = (cl && cl.link) || r.link;
-        const isToday = r.day === today;
-        const col = DAYCOL[r.day] || "#2F6BFF";
-        return (
-          <div key={i} className="card" style={{ padding: 14, marginBottom: 8, borderColor: isToday ? "var(--azure)" : "var(--line)", boxShadow: isToday ? "0 6px 18px -10px rgba(47,107,255,.4)" : undefined }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              <div style={{ width: 44, height: 44, borderRadius: 13, background: "var(--tintBlue)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icon name="book" size={20} color="#2F6BFF" sw={2.2} /></div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
-                  <span style={{ fontFamily: "'Plus Jakarta Sans',sans-serif", fontWeight: 700, fontSize: 15 }}>{r.subject}</span>
-                  {isToday && <span style={{ fontSize: 9.5, fontWeight: 800, color: "#fff", background: "var(--azure)", padding: "2px 7px", borderRadius: 999 }}>TODAY</span>}
-                </div>
-                <div style={{ fontSize: 12, color: "var(--inkSoft)", marginTop: 1 }}>{r.teacher} · {r.time}</div>
-              </div>
-              <span style={{ fontSize: 10.5, fontWeight: 800, color: "#fff", background: col, padding: "3px 9px", borderRadius: 999, flexShrink: 0 }}>{r.day}</span>
-            </div>
-            {cancelled ? (
-              <div style={{ marginTop: 10, background: "#FCEDEC", color: "#C0392B", borderRadius: 12, padding: "10px 12px", fontSize: 12.5, fontWeight: 600 }}>
-                🚫 No class, {cl.reason || "cancelled by the teacher"}
-              </div>
-            ) : link ? (
-              <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-                <a href={link} target="_blank" rel="noopener noreferrer" className="btnP" style={{ flex: 1, justifyContent: "center", textDecoration: "none", background: "#1E9E5A" }}><Icon name="globe" size={15} color="#fff" sw={2.4} /> Join class</a>
-                <button className="btnGhost" onClick={() => { try { navigator.clipboard.writeText(link); } catch (e) {} }} title="Copy link" style={{ padding: "10px 12px", border: "1px solid var(--line)" }}><Icon name="copy" size={15} color="#2F6BFF" /></button>
-                <button className="btnGhost" onClick={() => addClassToCalendar({ subject: r.subject, teacher: r.teacher, day: r.day, time: r.time, link })} title="Add to phone calendar (reminds 1 hr & 15 min before)" style={{ padding: "10px 12px", border: "1px solid var(--line)" }}><Icon name="calendar" size={15} color="#2F6BFF" /></button>
-              </div>
-            ) : (
-              <button className="btnGhost" onClick={() => addClassToCalendar({ subject: r.subject, teacher: r.teacher, day: r.day, time: r.time, link: "" })} style={{ marginTop: 10, color: "var(--azure)", fontWeight: 600, fontSize: 12.5, display: "inline-flex", alignItems: "center", gap: 6 }}><Icon name="calendar" size={14} color="#2F6BFF" /> Add to calendar (reminds 1 hr & 15 min before)</button>
-            )}
-          </div>
-        );
-      })}
+      ) : weekShown.length === 0 ? (
+        <div className="card" style={{ padding: 18, textAlign: "center", color: "var(--inkSoft)", fontSize: 14 }}>No classes on {dayFilter}.</div>
+      ) : weekShown.map((r, i) => classCard(r, "week-" + i))}
 
       </>)}
 
