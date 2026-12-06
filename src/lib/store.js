@@ -171,6 +171,42 @@ export async function listChildren(childIds) {
   return recs.filter(Boolean);
 }
 
+// Set a parent login's full set of children in one write (merge-safe), and link
+// each child record to that uid.
+export async function setParentChildren(parentUid, studentIds) {
+  if (!hasFirebase) return;
+  const docData = (await getUserDoc(parentUid)) || {};
+  const have = Array.isArray(docData.childIds) ? docData.childIds : (docData.studentId ? [docData.studentId] : []);
+  const ids = Array.from(new Set([...have, ...studentIds])).filter(Boolean);
+  await setUserDoc(parentUid, { ...docData, childIds: ids });
+  for (const sid of studentIds) await setStudentUid(sid, parentUid);
+}
+
+// One-time repair: link students enrolled before multi-child support. Groups
+// students by email; for each family that already has a login, attaches the
+// other siblings to it. Returns { families, linked }.
+export async function linkFamilies() {
+  if (!hasFirebase) return { families: 0, linked: 0 };
+  const all = await listStudents();
+  const byEmail = {};
+  for (const s of (all || [])) {
+    const e = (s.email || "").trim().toLowerCase();
+    if (e) (byEmail[e] = byEmail[e] || []).push(s);
+  }
+  let families = 0, linked = 0;
+  for (const e of Object.keys(byEmail)) {
+    const group = byEmail[e];
+    if (group.length < 2) continue;
+    const owner = group.find((s) => s.uid);
+    if (!owner) continue; // no login in this family yet — nothing to attach to
+    const missing = group.filter((s) => s.uid !== owner.uid);
+    if (!missing.length) continue;
+    await setParentChildren(owner.uid, group.map((s) => s.id));
+    families++; linked += missing.length;
+  }
+  return { families, linked };
+}
+
 /* ============ USER ROLES (Firebase Auth uid -> role) ============ */
 export async function getUserDoc(uid) {
   if (!hasFirebase) return null;

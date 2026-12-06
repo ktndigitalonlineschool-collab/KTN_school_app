@@ -191,6 +191,12 @@ function Students() {
     try { const n = await store.deactivateNotEnrolled(store.regYear()); setList(await store.listStudents()); setCsvMsg(`Deactivated ${n} student${n === 1 ? "" : "s"}. They'll reappear automatically as they re-apply for ${store.regYear()}.`); }
     finally { setCsvBusy(false); }
   }
+  async function runLinkFamilies() {
+    setCsvBusy(true); setCsvMsg("");
+    try { const r = await store.linkFamilies(); setList(await store.listStudents()); setCsvMsg(r.linked ? `Linked ${r.linked} student${r.linked === 1 ? "" : "s"} across ${r.families} parent login${r.families === 1 ? "" : "s"}. Those parents will now see all their children after signing in.` : "No siblings needed linking — every family sharing an email is already connected."); }
+    catch (e) { setCsvMsg(e.message || "Couldn't link families."); }
+    finally { setCsvBusy(false); }
+  }
 
   const [editId, setEditId] = useState(null);
   const [editForm, setEditForm] = useState(EMPTY_STUDENT);
@@ -318,6 +324,14 @@ function Students() {
   const filtered = (list || []).filter(match);
   const REG_YEAR = store.regYear();
   const notReReg = (list || []).filter((s) => s.status !== "inactive" && String(s.enrolledYear || "") !== String(REG_YEAR));
+  // Siblings sharing an email whose records aren't yet attached to the one parent login.
+  const famFix = (() => {
+    const byEmail = {};
+    (list || []).forEach((s) => { const e = (s.email || "").trim().toLowerCase(); if (e) (byEmail[e] = byEmail[e] || []).push(s); });
+    let n = 0;
+    Object.values(byEmail).forEach((g) => { if (g.length < 2) return; const owner = g.find((s) => s.uid); if (!owner) return; g.forEach((s) => { if (s.uid !== owner.uid) n++; }); });
+    return n;
+  })();
   const graduated = filtered.filter((s) => s.grade === "Graduated");
   const special = filtered.filter((s) => s.grade === "Extra only");
   const unassigned = filtered.filter((s) => !s.grade || (!GRADES.includes(s.grade) && s.grade !== "Graduated" && s.grade !== "Extra only"));
@@ -422,6 +436,18 @@ function Students() {
           </div>
         )}
       </div>
+
+      {famFix > 0 && (
+        <div className="card" style={{ padding: 14, marginBottom: 16, background: "var(--tintBlue)", border: "none" }}>
+          <div style={{ fontSize: 13, color: "#1B327E", fontWeight: 800, marginBottom: 4 }}>Link brothers &amp; sisters to one parent login</div>
+          <div style={{ fontSize: 12, color: "#28407E", marginBottom: 10, lineHeight: 1.45 }}>
+            <b>{famFix} student{famFix === 1 ? "" : "s"}</b> share a parent email with a sibling but aren't attached to that login yet (usually because they were enrolled before family logins existed). Press this to connect them, so each parent sees all their children on one login. Run it once now, and any time after enrolling older records in bulk — new enrolments link automatically.
+          </div>
+          <button className="btnGhost" onClick={runLinkFamilies} disabled={csvBusy} style={{ color: "#1B327E", fontWeight: 700, fontSize: 13, border: "1px solid #B9CCF2" }}>
+            <Icon name="check" size={14} color="#1B327E" sw={2.3} /> Link {famFix} student{famFix === 1 ? "" : "s"} to their family login
+          </button>
+        </div>
+      )}
 
       <div style={{ position: "relative", marginBottom: 12 }}>
         <input className="input" placeholder="Search by name or roll number…" value={q} onChange={(e) => setQ(e.target.value)} style={{ margin: 0, paddingLeft: 12 }} />
