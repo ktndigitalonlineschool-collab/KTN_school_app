@@ -7,6 +7,7 @@ import Home from "./views/Home.jsx";
 import About from "./views/About.jsx";
 import Classes from "./views/Classes.jsx";
 import Teachers from "./views/Teachers.jsx";
+import Gallery from "./views/Gallery.jsx";
 import News from "./views/News.jsx";
 import Apply from "./views/Apply.jsx";
 import Contact from "./views/Contact.jsx";
@@ -148,8 +149,9 @@ function PublicSite({ onSignIn }) {
       case "about": return <About site={site} />;
       case "classes": return <Classes grade={grade} onGrade={setGrade} />;
       case "teachers": return <Teachers />;
+      case "gallery": return <Gallery onLightbox={setLightbox} />;
       case "news": return <News news={news} staff={false} onPublish={() => {}} onDelete={() => {}} />;
-      case "apply": return <Apply onSubmit={submitApply} />;
+      case "apply": return <Apply onSubmit={submitApply} site={site} />;
       case "contact": return <Contact />;
       case "founders": return <Founders site={site} />;
       case "calendar": return <Calendar site={site} />;

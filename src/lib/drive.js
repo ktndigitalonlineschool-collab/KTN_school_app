@@ -93,6 +93,25 @@ export async function replaceDriveFile(fileId, file) {
   return driveAction({ action: "replace", fileId, mime: file.type || "application/pdf", dataBase64 });
 }
 
+// Verified returning-student lookup. The public app never reads the students
+// collection directly (Firestore blocks that); instead the Apps Script backend
+// checks roll number + date of birth with its service account and returns the
+// saved profile only when BOTH match. Returns { ok, found, student? }.
+export async function lookupStudent(roll, dob) {
+  if (!hasDrive) throw new Error("Returning-student lookup isn't set up yet.");
+  const res = await fetch(ENDPOINT, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ action: "lookupStudent", token: TOKEN, roll, dob }),
+  });
+  const text = await res.text();
+  let json;
+  try { json = JSON.parse(text); }
+  catch (e) { throw new Error("Lookup failed: the Apps Script returned a web page, not data. Re-deploy it as a NEW version (Deploy \u2192 Manage deployments \u2192 Edit \u2192 New version, access \"Anyone\")."); }
+  if (!json.ok) throw new Error(json.error || "Lookup failed");
+  return json;
+}
+
 // Sends a short notification email to the school via the Apps Script backend.
 // Best-effort: never blocks or breaks the form submission if it fails.
 export async function notifySchool(subject, body) {

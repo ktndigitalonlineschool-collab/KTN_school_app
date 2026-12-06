@@ -79,6 +79,14 @@ export async function listStudents() {
   }
   return lsSeeded("ktn_students", SEED_STUDENTS);
 }
+// Find an existing student by roll number (normalised). Used at enrolment to
+// update a returning student's record instead of creating a duplicate.
+export async function findStudentByRoll(roll) {
+  const r = normRoll(roll);
+  if (!r) return null;
+  const list = await listStudents();
+  return (list || []).find((s) => normRoll(s.rollNumber || s.code) === r) || null;
+}
 export async function addStudent(s) {
   const code = s.code || genCode("S", s.grade);
   const rec = { ...s, code };
@@ -278,8 +286,9 @@ export async function listGalleryExtra() {
   return lsGet("ktn_gallery", []);
 }
 export async function addGalleryExtra(item) {
-  if (hasFirebase) { const ref = await addDoc(collection(db, "gallery"), item); return { id: ref.id, ...item }; }
-  const list = lsGet("ktn_gallery", []); const rec = { id: "g" + Date.now(), ...item }; lsSet("ktn_gallery", [...list, rec]); return rec;
+  const withTs = { ...item, createdAt: Date.now() }; // used to show newest first
+  if (hasFirebase) { const ref = await addDoc(collection(db, "gallery"), withTs); return { id: ref.id, ...withTs }; }
+  const list = lsGet("ktn_gallery", []); const rec = { id: "g" + Date.now(), ...withTs }; lsSet("ktn_gallery", [...list, rec]); return rec;
 }
 export async function removeGalleryExtra(id) {
   if (hasFirebase) { await deleteDoc(doc(db, "gallery", id)); return; }

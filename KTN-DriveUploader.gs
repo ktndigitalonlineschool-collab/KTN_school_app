@@ -15,7 +15,19 @@
 var TOKEN = "ktn-drive-2026";     // must match VITE_DRIVE_TOKEN in the app
 var ROOT_FOLDER_NAME = "KTN Worksheets";  // top folder created in the KTN Drive
 
-var VERSION = "books-list-v4";  // bump when redeploying; check it at the /exec URL
+var VERSION = "books-lookup-v5";  // bump when redeploying; check it at the /exec URL
+
+// \u2500\u2500 Returning-student lookup (service account, read-only) \u2500\u2500
+// Lets the public Apply page verify a returning student by roll number + date
+// of birth and prefill their saved details \u2014 WITHOUT opening the students
+// collection to the public. Paste the SAME three values you used in
+// KTN-Reminders.gs (Firebase console \u2192 Project settings \u2192 Service accounts \u2192
+// Generate new private key). Leave them as-is to disable the lookup.
+var SA = {
+  PROJECT_ID: "ktn-digital-school",
+  SERVICE_ACCOUNT_EMAIL: "PASTE-client_email-HERE",
+  PRIVATE_KEY: "PASTE-private_key-HERE"  // the long "-----BEGIN PRIVATE KEY-----\\n...\\n-----END PRIVATE KEY-----\\n" string
+};
 
 function doGet(e) {
   var p = (e && e.parameter) || {};
@@ -157,6 +169,37 @@ function doPost(e) {
       MailApp.sendEmail(to, subject, req.body || "", opts);
       return json({ ok: true, sent: true });
     }
+    if (req.action === "lookupStudent") {
+      // Verify roll number + date of birth, then return the saved profile.
+      // Returns found:false for any mismatch (never reveals whether only the
+      // roll exists) so roll numbers can't be harvested from the public form.
+      if (String(SA.SERVICE_ACCOUNT_EMAIL).indexOf("PASTE") === 0) {
+        return json({ ok: false, error: "Lookup not configured on the server." });
+      }
+      var rollQ = normRoll_(req.roll);
+      var dobQ = String(req.dob || "").trim();
+      if (!rollQ || !dobQ) return json({ ok: true, found: false });
+      var token = getAccessToken_();
+      var students = fsListAll_(token, "students");
+      for (var i = 0; i < students.length; i++) {
+        var s = students[i];
+        var sr = normRoll_(fv_(s.rollNumber) || fv_(s.code));
+        if (!sr || sr !== rollQ) continue;
+        var sdob = String(fv_(s.dob) || "").trim();
+        if (sdob && sdob === dobQ) {
+          return json({ ok: true, found: true, student: {
+            name: fv_(s.name), grade: fv_(s.grade), gender: fv_(s.gender), dob: sdob,
+            nationality: fv_(s.nationality), location: fv_(s.location),
+            emergencyContact: fv_(s.emergencyContact), postalAddress: fv_(s.postalAddress),
+            fatherName: fv_(s.fatherName), motherName: fv_(s.motherName),
+            mobile: fv_(s.mobile), email: fv_(s.email), comments: fv_(s.comments),
+            extra: fv_(s.extra), rollNumber: sr
+          } });
+        }
+        return json({ ok: true, found: false });  // roll matched but DOB did not
+      }
+      return json({ ok: true, found: false });
+    }
     return json({ ok: false, error: "Unknown action" });
   } catch (err) {
     return json({ ok: false, error: String(err) });
@@ -195,4 +238,59 @@ function getOrCreate(parent, name) {
 }
 function json(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+// \u2500\u2500 Firestore read via service account (for the returning-student lookup) \u2500\u2500
+function normRoll_(v) {
+  if (v == null || v === "") return "";
+  var s = String(v).trim();
+  var m = s.match(/^(\d+)(?:\.0+)?$/);
+  return m ? m[1] : s;
+}
+function getAccessToken_() {
+  var now = Math.floor(Date.now() / 1000);
+  var header = b64url_(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  var claim = b64url_(JSON.stringify({
+    iss: SA.SERVICE_ACCOUNT_EMAIL,
+    scope: "https://www.googleapis.com/auth/datastore",
+    aud: "https://oauth2.googleapis.com/token",
+    iat: now, exp: now + 3600
+  }));
+  var toSign = header + "." + claim;
+  var key = SA.PRIVATE_KEY.replace(/\\n/g, "\n");
+  var sig = Utilities.computeRsaSha256Signature(toSign, key);
+  var jwt = toSign + "." + b64url_(sig);
+  var res = UrlFetchApp.fetch("https://oauth2.googleapis.com/token", {
+    method: "post",
+    payload: { grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: jwt },
+    muteHttpExceptions: true
+  });
+  var out = JSON.parse(res.getContentText());
+  if (!out.access_token) throw new Error("Auth failed: " + res.getContentText());
+  return out.access_token;
+}
+function fsListAll_(token, collection) {
+  var base = "https://firestore.googleapis.com/v1/projects/" + SA.PROJECT_ID +
+    "/databases/(default)/documents/" + collection;
+  var out = [], pageToken = "";
+  do {
+    var url = base + "?pageSize=300" + (pageToken ? "&pageToken=" + encodeURIComponent(pageToken) : "");
+    var res = UrlFetchApp.fetch(url, { headers: { Authorization: "Bearer " + token }, muteHttpExceptions: true });
+    var data = JSON.parse(res.getContentText());
+    if (data.error) throw new Error("Firestore read failed: " + data.error.message);
+    (data.documents || []).forEach(function (d) { out.push(d.fields || {}); });
+    pageToken = data.nextPageToken || "";
+  } while (pageToken);
+  return out;
+}
+function fv_(f) {
+  if (!f) return "";
+  if (f.stringValue !== undefined) return f.stringValue;
+  if (f.integerValue !== undefined) return f.integerValue;
+  if (f.booleanValue !== undefined) return f.booleanValue;
+  if (f.arrayValue !== undefined) return (f.arrayValue.values || []).map(fv_);
+  return "";
+}
+function b64url_(data) {
+  return Utilities.base64EncodeWebSafe(data).replace(/=+$/, "");
 }

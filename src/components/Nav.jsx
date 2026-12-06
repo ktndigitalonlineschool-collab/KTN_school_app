@@ -5,6 +5,7 @@ const NAV = [
   ["about", "About", "info"],
   ["classes", "Classes", "calendar"],
   ["teachers", "Teachers", "users"],
+  ["gallery", "Gallery", "image"],
   ["news", "News", "newspaper"],
   ["apply", "Apply", "send"],
 ];

@@ -24,9 +24,16 @@ export default function Home({ news, site, onGo, onLightbox }) {
   const rotRef = useRef(null);
   const voiceRef = useRef(null);
 
-  // KTN opened in 2019, so "years strong" counts up by itself each year.
-  // An admin can still override it via Admin → Content (site.stats.years).
-  const yearsSince = Math.max(1, new Date().getFullYear() - 2019);
+  // KTN opened in 2019; "years strong" counts up by itself and ticks over on
+  // each anniversary (late Nov), not on Jan 1. Admin can still override it via
+  // Admin → Content (site.stats.years).
+  const yearsSince = (() => {
+    const now = new Date();
+    let y = now.getFullYear() - 2019;
+    const anniv = new Date(now.getFullYear(), 10, 29); // 29 Nov
+    if (now < anniv) y -= 1;                            // not reached yet this year
+    return Math.max(1, y);
+  })();
   const sd = (site && site.stats) || {};
   const st = { years: sd.years || String(yearsSince), students: sd.students || "100+", grades: sd.grades || "7", free: sd.free || "Free" };
 
@@ -133,15 +140,20 @@ export default function Home({ news, site, onGo, onLightbox }) {
 
       {/* GALLERY */}
       <div style={{ marginTop: 22 }}>
-        <h2 className="h2" style={{ marginBottom: 10 }}>Life at KTN</h2>
-        <div className="gstrip" ref={galRef}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+          <h2 className="h2" style={{ margin: 0 }}>Life at KTN</h2>
+          <button onClick={() => onGo("gallery")} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--azure)", fontWeight: 700, fontSize: 13, display: "inline-flex", alignItems: "center", gap: 3 }}>
+            See all <Icon name="chev" size={15} color="#2F6BFF" sw={2.4} />
+          </button>
+        </div>
+        <div className="gstrip" ref={galRef} onContextMenu={(e) => e.preventDefault()}
           onMouseEnter={() => { galPaused.current = true; }}
           onMouseLeave={() => { galPaused.current = false; galPos.current = galRef.current ? galRef.current.scrollLeft : 0; }}
           onTouchStart={() => { galPaused.current = true; }}
           onTouchEnd={() => { setTimeout(() => { galPaused.current = false; galPos.current = galRef.current ? galRef.current.scrollLeft : 0; }, 2500); }}>
           {[...gallery, ...gallery].map((p, i) => (
             <div key={i} className="gphoto" onClick={() => onLightbox(p)} style={p.wide ? { width: 256 } : undefined}>
-              <img src={p.src} alt={p.cap} />
+              <img src={p.src} alt={p.cap} draggable={false} />
               <div className="cap">{p.cap}</div>
             </div>
           ))}

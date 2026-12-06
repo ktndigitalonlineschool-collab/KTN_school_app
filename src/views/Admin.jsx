@@ -533,14 +533,28 @@ function Admissions() {
   async function accept(a) {
     setBusyId(a.id); setMsg("");
     try {
-      const roll = await store.getNextRoll();
-      const rec = await store.addStudent({
-        name: a.name || a.student, grade: a.grade || "", rollNumber: roll, code: roll, status: "enrolled", frozen: false,
+      const fields = {
+        name: a.name || a.student, grade: a.grade || "", status: "enrolled", frozen: false,
         nationality: a.nationality || "", gender: a.gender || "", dob: a.dob || "",
         location: a.location || "", emergencyContact: a.emergencyContact || "", postalAddress: a.postalAddress || "",
         extra: a.extra || [], fatherName: a.fatherName || "", motherName: a.motherName || "",
         mobile: a.mobile || a.phone || "", email: a.email || "", comments: a.comments || a.message || "",
-      });
+      };
+      // Returning student: update the existing record (keep its id + roll) \u2014 never a duplicate.
+      let existing = null;
+      if (a.returning && a.rollNumber) { try { existing = await store.findStudentByRoll(a.rollNumber); } catch (e) { /* fall through to new */ } }
+      let rec, roll;
+      if (existing) {
+        roll = normRoll(existing.rollNumber || existing.code) || a.rollNumber;
+        await store.updateStudent(existing.id, { ...fields, rollNumber: existing.rollNumber || a.rollNumber, code: existing.code || a.rollNumber });
+        rec = { ...existing, ...fields };
+        await store.deleteApp(a.id);
+        setMsg(`${a.student} updated on roll ${roll} \u2014 existing record kept, no duplicate. Their previous login is unchanged; use the Students list to re-send a password link if needed.`);
+        setList((l) => l.filter((x) => x.id !== a.id));
+        return;
+      }
+      roll = await store.getNextRoll();
+      rec = await store.addStudent({ ...fields, rollNumber: roll, code: roll });
       let note = `${a.student} enrolled as roll ${roll}.`;
       if (hasFirebase && a.email) {
         try {
@@ -581,6 +595,11 @@ function Admissions() {
           <span className="pillBadge" style={{ background: "var(--tintBlue)", color: "var(--azure)" }}><Icon name="cap" size={13} color="#2F6BFF" sw={2.4} /> {a.grade}</span>
           <span style={{ fontSize: 11.5, color: "var(--inkSoft)", fontWeight: 600 }}>{fmtDate((a.date || "").slice(0, 10))}</span>
         </div>
+        {a.returning && a.rollNumber && (
+          <div style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 9, fontSize: 11.5, fontWeight: 800, color: "#1E7A45", background: "#EAF7EF", borderRadius: 999, padding: "3px 10px" }}>
+            \u21a9 Returning \u00b7 roll {normRoll(a.rollNumber)} \u00b7 updates existing record
+          </div>
+        )}
         <div style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 16, fontWeight: 700, color: "var(--ink)", marginTop: 9 }}>{a.student}</div>
         <div style={{ display: "grid", gap: 4, marginTop: 8, fontSize: 13, color: "var(--inkSoft)" }}>
           <div><b style={{ color: "var(--ink)" }}>Parent:</b> {a.parent}</div>
@@ -1149,6 +1168,7 @@ function SiteContent() {
   const [milestones, setMilestones] = useState(MILESTONES_DEF);
   const [calendarImage, setCalendarImage] = useState("");
   const [stats, setStats] = useState({ years: "6", students: "100+", grades: "7", free: "Free" });
+  const [admissionsOpen, setAdmissionsOpen] = useState(false);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -1163,6 +1183,7 @@ function SiteContent() {
       setMilestones(s.milestones && s.milestones.length ? s.milestones : MILESTONES_DEF);
       setCalendarImage(s.calendarImage || "");
       setStats(s.stats || { years: "6", students: "100+", grades: "7", free: "Free" });
+      setAdmissionsOpen(s.admissionsOpen === true);
       setLoaded(true);
     });
   }, []);
@@ -1179,7 +1200,7 @@ function SiteContent() {
       await store.saveSiteContent({
         taglines: taglines.split("\n").map((x) => x.trim()).filter(Boolean),
         teach: teach.split("\n").map((x) => x.trim()).filter(Boolean),
-        press, leaderMessage: leader, founders, milestones, calendarImage, stats,
+        press, leaderMessage: leader, founders, milestones, calendarImage, stats, admissionsOpen,
       });
       setSaved(true);
     } finally { setBusy(false); }
@@ -1190,6 +1211,17 @@ function SiteContent() {
 
   return (
     <>
+      <Section title="Admissions, open or close the Apply page">
+        <label style={{ display: "flex", alignItems: "center", gap: 11, cursor: "pointer", padding: "4px 0" }}>
+          <input type="checkbox" checked={admissionsOpen} onChange={(e) => setAdmissionsOpen(e.target.checked)} style={{ width: 20, height: 20, flexShrink: 0 }} />
+          <span style={{ fontSize: 14, fontWeight: 800, color: admissionsOpen ? "#1E7A45" : "#B4541E" }}>
+            {admissionsOpen ? "OPEN, accepting applications" : "CLOSED, Apply page shows the closed message"}
+          </span>
+        </label>
+        <p style={{ fontSize: 11.5, color: "var(--inkSoft)", margin: "4px 2px 0" }}>
+          Tick or untick, then press <b>Save</b> below. This opens or closes the public Apply page for everyone right away, no rebuild needed.
+        </p>
+      </Section>
       <Section title="Home, rotating taglines (one per line)">
         <textarea className="input" rows={4} value={taglines} onChange={(e) => setTaglines(e.target.value)} style={{ resize: "vertical" }} />
       </Section>
