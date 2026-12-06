@@ -147,7 +147,7 @@ export default function Home({ news, site, onGo, onLightbox }) {
           onTouchStart={() => { galPaused.current = true; }}
           onTouchEnd={() => { setTimeout(() => { galPaused.current = false; galPos.current = galRef.current ? galRef.current.scrollLeft : 0; }, 2500); }}>
           {[...gallery, ...gallery].map((p, i) => (
-            <div key={i} className="gphoto" onClick={() => onLightbox(p)} style={p.wide ? { width: 256 } : undefined}>
+            <div key={i} className="gphoto" onClick={() => onLightbox(gallery, i % gallery.length)} style={p.wide ? { width: 256 } : undefined}>
               <img src={p.src} alt={p.cap} draggable={false} />
               <div className="cap">{p.cap}</div>
             </div>

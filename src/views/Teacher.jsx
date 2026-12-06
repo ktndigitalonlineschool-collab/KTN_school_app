@@ -721,15 +721,13 @@ export default function Teacher({ user }) {
       {tab === "syllabus" && <TeacherSyllabus classes={[...regular, ...specials]} />}
       {tab === "link" && <ClassLinks classes={regular} />}
       {tab === "books" && <TeacherEbooks classes={regular} specials={[...new Set(specials.map((a) => a.subject).filter(Boolean))]} />}
-      {tab === "work" && <TeacherAssignments grades={[...new Set(regular.map((a) => a.grade))]} subject={regular[0] ? regular[0].subject : (user.subject || "")} />}
-
       {tab === "today" && (
         <TeacherToday user={user} regular={regular} specials={specials}
           onTake={(i) => { setPick(i); setTab("attendance"); }}
           onMarks={(i) => { setPick(i); setTab("marks"); }} />
       )}
 
-      {(tab === "attendance" || tab === "marks") && (current ? (
+      {(tab === "attendance" || tab === "marks" || tab === "work") && (current ? (
         <>
           {regular.length > 1 && (
             <div className="seg" style={{ marginBottom: 12 }}>
@@ -737,7 +735,9 @@ export default function Teacher({ user }) {
             </div>
           )}
           <div style={{ fontSize: 12.5, color: "var(--inkSoft)", margin: "0 0 14px" }}>You teach <b style={{ color: "var(--ink)" }}>{current.subject}</b> · {current.grade}</div>
-          {tab === "attendance" ? <Attendance grades={[current.grade]} subject={current.subject} /> : <Marks grades={[current.grade]} subject={current.subject} />}
+          {(() => { const ck = current.grade + "·" + current.subject; return tab === "attendance" ? <Attendance key={ck} grades={[current.grade]} subject={current.subject} />
+            : tab === "marks" ? <Marks key={ck} grades={[current.grade]} subject={current.subject} />
+            : <TeacherAssignments key={ck} grades={[current.grade]} subject={current.subject} />; })()}
         </>
       ) : (
         <div className="card" style={{ padding: 20, color: "var(--inkSoft)", fontSize: 14 }}>Your classes are special classes (no Grade 1–7). Tools for extra classes are coming soon.</div>

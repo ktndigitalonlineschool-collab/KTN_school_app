@@ -29,7 +29,7 @@ export default function Gallery({ onLightbox }) {
       ) : (
         <div className="ggrid" onContextMenu={(e) => e.preventDefault()}>
           {photos.map((p, i) => (
-            <div key={i} className="gcard" onClick={() => onLightbox(p)}>
+            <div key={i} className="gcard" onClick={() => onLightbox(photos, i)}>
               <img src={p.src} alt={p.cap || "KTN photo"} draggable={false} />
               {p.cap && <div className="cap">{p.cap}</div>}
             </div>

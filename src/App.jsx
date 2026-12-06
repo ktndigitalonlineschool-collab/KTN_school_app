@@ -143,19 +143,22 @@ function PublicSite({ onSignIn }) {
     if (record.email) sendApplicantConfirmation({ toEmail: record.email, toName: record.parent || record.student, grade: record.grade });
   }
 
+  // Open the image viewer on a whole list at the clicked index (enables arrows).
+  const openLightbox = (items, index = 0) => setLightbox({ items, index });
+
   function view() {
     switch (tab) {
-      case "home": return <Home news={news} site={site} onGo={go} onLightbox={setLightbox} />;
+      case "home": return <Home news={news} site={site} onGo={go} onLightbox={openLightbox} />;
       case "about": return <About site={site} />;
       case "classes": return <Classes grade={grade} onGrade={setGrade} />;
       case "teachers": return <Teachers />;
-      case "gallery": return <Gallery onLightbox={setLightbox} />;
+      case "gallery": return <Gallery onLightbox={openLightbox} />;
       case "news": return <News news={news} staff={false} onPublish={() => {}} onDelete={() => {}} />;
       case "apply": return <Apply onSubmit={submitApply} site={site} />;
       case "contact": return <Contact />;
       case "founders": return <Founders site={site} />;
       case "calendar": return <Calendar site={site} />;
-      default: return <Home news={news} site={site} onGo={go} onLightbox={setLightbox} />;
+      default: return <Home news={news} site={site} onGo={go} onLightbox={openLightbox} />;
     }
   }
 
@@ -167,7 +170,7 @@ function PublicSite({ onSignIn }) {
       <Header onSignIn={onSignIn} />
       <main className="content" ref={mainRef}>{view()}</main>
       <Nav tab={navTab} staff={false} onGo={go} />
-      {lightbox && <Lightbox photo={lightbox} onClose={() => setLightbox(null)} />}
+      {lightbox && <Lightbox items={lightbox.items} index={lightbox.index} onClose={() => setLightbox(null)} />}
     </div>
   );
 }
