@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { Analytics } from "@vercel/analytics/react";
 import Header from "./components/Header.jsx";
 import Nav from "./components/Nav.jsx";
 import Lightbox from "./components/Lightbox.jsx";
@@ -49,30 +50,58 @@ export default function App() {
     return unsub;
   }, []);
 
-  if (session === undefined) return <Splash />;
+  if (session === undefined) return (
+    <>
+      <Splash />
+      <Analytics />
+    </>
+  );
 
   // Signed in
   if (session) {
     const logout = async () => { await signOutUser(); setSession(null); setScreen("site"); };
     if (session.role === "pending" || session.role === "rejected" || session.role === "none" || session.role === "archived") {
-      return <StatusScreen role={session.role} email={session.email} uid={session.uid} onLogout={logout} />;
+      return (
+        <>
+          <StatusScreen role={session.role} email={session.email} uid={session.uid} onLogout={logout} />
+          <Analytics />
+        </>
+      );
     }
     return (
-      <PortalShell user={session} onLogout={logout}>
-        {session.role === "admin" && <Admin />}
-        {session.role === "teacher" && <Teacher user={session} />}
-        {session.role === "student" && <StudentPortal session={session} onLogout={logout} />}
-      </PortalShell>
+      <>
+        <PortalShell user={session} onLogout={logout}>
+          {session.role === "admin" && <Admin />}
+          {session.role === "teacher" && <Teacher user={session} />}
+          {session.role === "student" && <StudentPortal session={session} onLogout={logout} />}
+        </PortalShell>
+        <Analytics />
+      </>
     );
   }
 
   if (screen === "login") {
-    return <Login onBack={() => setScreen("site")} onSignup={() => setScreen("signup")} onLoggedIn={(u) => { setScreen("site"); setSession(u); }} />;
+    return (
+      <>
+        <Login onBack={() => setScreen("site")} onSignup={() => setScreen("signup")} onLoggedIn={(u) => { setScreen("site"); setSession(u); }} />
+        <Analytics />
+      </>
+    );
   }
   if (screen === "signup") {
-    return <Signup onBack={() => setScreen("login")} />;
+    return (
+      <>
+        <Signup onBack={() => setScreen("login")} />
+        <Analytics />
+      </>
+    );
   }
-  return <PublicSite onSignIn={() => setScreen("login")} />;
+  return (
+    <>
+      <PublicSite onSignIn={() => setScreen("login")} />
+      <Analytics />
+    </>
+  );
 }
 
 function Splash() {
