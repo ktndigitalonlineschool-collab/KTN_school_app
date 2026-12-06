@@ -28,6 +28,7 @@ function sessionFromRole(user, roleData) {
     role: roleData.role,
     name: roleData.name || user.email,
     id: roleData.studentId || roleData.staffId || null,
+    childIds: roleData.childIds || (roleData.studentId ? [roleData.studentId] : []),
     grade: roleData.grade,
     rollNumber: roleData.rollNumber || "",
     subject: roleData.subject,
@@ -98,7 +99,7 @@ export async function createLogin(email, password) {
 // Create a student's login and link it to their record.
 export async function createStudentAccount({ email, password, studentId, name, grade, rollNumber }) {
   const uid = await createLogin(email, password);
-  await setUserDoc(uid, { role: "student", studentId, name, grade, rollNumber: rollNumber || "" });
+  await setUserDoc(uid, { role: "student", studentId, childIds: [studentId], name, grade, rollNumber: rollNumber || "" });
   await setStudentUid(studentId, uid);
   return uid;
 }

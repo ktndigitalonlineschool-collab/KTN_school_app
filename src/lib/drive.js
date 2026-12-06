@@ -107,7 +107,7 @@ export async function lookupStudent(roll, dob) {
   const text = await res.text();
   let json;
   try { json = JSON.parse(text); }
-  catch (e) { throw new Error("Lookup failed: the Apps Script returned a web page, not data. Re-deploy it as a NEW version (Deploy \u2192 Manage deployments \u2192 Edit \u2192 New version, access \"Anyone\")."); }
+  catch (e) { throw new Error("Lookup failed: the Apps Script returned a web page, not data. Re-deploy it as a NEW version (Deploy → Manage deployments → Edit → New version, access \"Anyone\")."); }
   if (!json.ok) throw new Error(json.error || "Lookup failed");
   return json;
 }
@@ -176,6 +176,28 @@ export async function sendWelcomeMail({ toEmail, toName, rollNumber, grade }) {
     <p><a href="${url}" style="display:inline-block;background:#2F80ED;color:#fff;text-decoration:none;padding:11px 20px;border-radius:10px;font-weight:700">Open the KTN app</a></p>
     <p style="margin-top:18px">Warm regards,<br/>The KTN Team</p>`;
   return sendMail(toEmail, "Welcome to KTN Digital Online School 🎉", `Welcome to KTN Digital Online School. Roll number: ${rollNumber || "-"}, Class: ${grade || "-"}, Sign-in email: ${toEmail}. A separate "Reset your password" email will arrive shortly — please check your Spam folder if you don't see it. Sign in at ${url}`, shell(inner));
+}
+
+// Sent to a parent when an ADDITIONAL child is added to an account they already
+// have — no new password, they sign in with their existing email.
+export async function sendChildAddedMail({ toEmail, toName, childName, rollNumber, grade }) {
+  const name = toName || "Parent";
+  const url = appUrl();
+  const inner = `
+    <p>Dear ${name},</p>
+    <p><b>Good news — ${childName || "your child"} has been approved at KTN Digital Online School</b> and added to your existing account.</p>
+    <div style="background:#EAF1FF;border-radius:12px;padding:14px 16px;margin:16px 0">
+      <div style="font-weight:700;color:#1B327E;margin-bottom:6px">Child's details</div>
+      <div>Name: <b>${childName || "-"}</b></div>
+      <div>Roll number: <b>${rollNumber || "-"}</b></div>
+      <div>Class: <b>${grade || "-"}</b></div>
+    </div>
+    <div style="background:#E9F8EF;border:1px solid #BFE6CE;border-radius:12px;padding:14px 16px;margin:16px 0;color:#1E7A45">
+      <b>✅ No new password needed.</b> Just sign in with your existing email (<b>${toEmail}</b>) and switch between your children using the buttons at the top of the page.
+    </div>
+    <p><a href="${url}" style="display:inline-block;background:#2F80ED;color:#fff;text-decoration:none;padding:11px 20px;border-radius:10px;font-weight:700">Open the KTN app</a></p>
+    <p style="margin-top:18px">Warm regards,<br/>The KTN Team</p>`;
+  return sendMail(toEmail, `${childName || "Your child"} added to your KTN account ✅`, `${childName || "Your child"} has been approved at KTN and added to your existing account. Roll number: ${rollNumber || "-"}, Class: ${grade || "-"}. Sign in with your existing email ${toEmail} — no new password needed. Switch between your children at the top of the page. ${url}`, shell(inner));
 }
 
 // Sent to an applicant when they submit the Apply form.

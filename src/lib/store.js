@@ -141,6 +141,36 @@ export async function setStudentUid(id, uid) {
   if (hasFirebase) { await setDoc(doc(db, "students", id), { uid }, { merge: true }); return; }
 }
 
+// --- Parent login sharing: one login (uid) can own several children ----------
+// Find an existing parent login for this email, by looking for any student with
+// the same email already linked to a login. Returns the uid, or null if none.
+export async function findLoginUidByEmail(email) {
+  if (!hasFirebase) return null;
+  const e = (email || "").trim().toLowerCase();
+  if (!e) return null;
+  const all = await listStudents();
+  const sib = (all || []).find((s) => (s.email || "").trim().toLowerCase() === e && s.uid);
+  return sib ? sib.uid : null;
+}
+
+// Attach an additional child to an existing parent login (no new account).
+// Updates the parent's childIds list and links the child record to that uid.
+export async function addChildToParent(parentUid, studentId) {
+  if (!hasFirebase) return;
+  const docData = (await getUserDoc(parentUid)) || {};
+  const ids = Array.isArray(docData.childIds) ? docData.childIds.slice() : (docData.studentId ? [docData.studentId] : []);
+  if (!ids.includes(studentId)) ids.push(studentId);
+  await setUserDoc(parentUid, { ...docData, childIds: ids }); // setUserDoc overwrites, so keep the whole doc
+  await setStudentUid(studentId, parentUid);
+}
+
+// Load the student records for a parent's children (by their ids).
+export async function listChildren(childIds) {
+  const ids = (childIds || []).filter(Boolean);
+  const recs = await Promise.all(ids.map((id) => getStudent(id).catch(() => null)));
+  return recs.filter(Boolean);
+}
+
 /* ============ USER ROLES (Firebase Auth uid -> role) ============ */
 export async function getUserDoc(uid) {
   if (!hasFirebase) return null;

@@ -29,6 +29,8 @@ service cloud.firestore {
     function myGrades()  { return userDoc().grades; }
     function mySubject() { return userDoc().subject; }
     function myStudentId() { return userDoc().studentId; }
+    // A parent login can own several children; fall back to the single studentId.
+    function myChildIds() { return ('childIds' in userDoc()) ? userDoc().childIds : [userDoc().studentId]; }
 
     // ---- Public content ----
     match /news/{id} {
@@ -82,9 +84,9 @@ service cloud.firestore {
     // ---- Assignment submissions (student done / teacher reviewed) ----
     match /submissions/{id} {
       allow read: if isAdmin() || isTeacher()
-        || (isStudent() && resource.data.studentId == myStudentId());
+        || (isStudent() && resource.data.studentId in myChildIds());
       allow create, update: if isAdmin() || isTeacher()
-        || (isStudent() && request.resource.data.studentId == myStudentId());
+        || (isStudent() && request.resource.data.studentId in myChildIds());
       allow delete: if isAdmin();
     }
 
@@ -113,12 +115,12 @@ service cloud.firestore {
     match /students/{id} {
       allow read: if isAdmin()
         || (isTeacher() && resource.data.grade in myGrades())
-        || (isStudent() && id == myStudentId());
+        || (isStudent() && id in myChildIds());
       // Admins have full write. A student may edit only their OWN record, and
       // never change roll number, grade, status, freeze or account link. When
       // the record is frozen, their name and date of birth are locked too.
       allow update: if isAdmin() || (
-        isStudent() && id == myStudentId()
+        isStudent() && id in myChildIds()
         && request.resource.data.rollNumber == resource.data.rollNumber
         && request.resource.data.code == resource.data.code
         && request.resource.data.grade == resource.data.grade
@@ -139,7 +141,7 @@ service cloud.firestore {
     match /marks/{id} {
       allow read: if isAdmin()
         || (isTeacher() && resource.data.subject == mySubject() && resource.data.grade in myGrades())
-        || (isStudent() && resource.data.studentId == myStudentId());
+        || (isStudent() && resource.data.studentId in myChildIds());
       allow create, update: if isAdmin()
         || (isTeacher()
             && request.resource.data.subject == mySubject()
@@ -151,7 +153,7 @@ service cloud.firestore {
     match /attendance/{id} {
       allow read: if isAdmin()
         || (isTeacher() && resource.data.subject == mySubject() && resource.data.grade in myGrades())
-        || (isStudent() && resource.data.studentId == myStudentId());
+        || (isStudent() && resource.data.studentId in myChildIds());
       allow create, update: if isAdmin()
         || (isTeacher()
             && request.resource.data.subject == mySubject()

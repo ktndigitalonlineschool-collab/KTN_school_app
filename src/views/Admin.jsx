@@ -11,7 +11,7 @@ import { TT, DAYCOL, ROTATING, TEACH as TEACH_DEF, PRESS as PRESS_DEF, FOUNDERS 
 import { TEACHERS as BUILTIN_TEACHERS } from "../data/teachers";
 import { ROSTER, ROSTER_MAX_ROLL } from "../data/roster";
 import { fmtDate, normRoll, academicYear } from "../lib/util";
-import { hasDrive, uploadToDrive, sendWelcomeMail } from "../lib/drive";
+import { hasDrive, uploadToDrive, sendWelcomeMail, sendChildAddedMail } from "../lib/drive";
 import { hasFirebase } from "../lib/firebase";
 import { createStudentAccount, createTeacherAccount, resetPassword } from "../lib/auth";
 import { reportCardDoc } from "../lib/marksheet";
@@ -561,6 +561,36 @@ function Students() {
   );
 }
 
+// Create or reuse the parent login for a child being enrolled.
+// - No login exists yet for this email  -> create it + send the "set password" email.
+// - A login already exists (a sibling)   -> just link this child + send the approval email.
+// Returns a short note to append to the admin's confirmation message.
+async function ensureParentLogin({ studentId, email, parentName, childName, roll, grade }) {
+  if (!hasFirebase || !email) return "";
+  let uid = null;
+  try { uid = await store.findLoginUidByEmail(email); } catch (e) { uid = null; }
+  if (uid) {
+    try {
+      await store.addChildToParent(uid, studentId);
+      try { await sendChildAddedMail({ toEmail: email, toName: parentName || childName, childName, rollNumber: roll, grade }); } catch (e) { /* optional */ }
+      return ` Added to the existing parent login (${email}) — an approval email was sent, no new password needed.`;
+    } catch (e) { return ` (Enrolled, but couldn't link to the parent login: ${e.message || e.code}.)`; }
+  }
+  try {
+    const rand = Math.random().toString(36).slice(2, 12) + "Aa1!";
+    await createStudentAccount({ email, password: rand, studentId, name: childName, grade: grade || "", rollNumber: roll });
+    await resetPassword(email);
+    try { await sendWelcomeMail({ toEmail: email, toName: parentName || childName, rollNumber: roll, grade }); } catch (e) { /* optional */ }
+    return ` A “set your password” email was sent to ${email}.`;
+  } catch (e) {
+    if (String(e.code || "").includes("email-already-in-use")) {
+      try { await resetPassword(email); return ` That email already had an account; a set-password link was re-sent to ${email}.`; }
+      catch { return ` (Enrolled; couldn't email ${email}.)`; }
+    }
+    return ` (Enrolled, but the login couldn't be created: ${e.message || e.code}.)`;
+  }
+}
+
 /* ---------- Admissions (public Apply form) ---------- */
 function Admissions() {
   const [list, setList] = useState(null);
@@ -588,8 +618,16 @@ function Admissions() {
         roll = normRoll(existing.rollNumber || existing.code) || a.rollNumber;
         await store.updateStudent(existing.id, { ...fields, rollNumber: existing.rollNumber || a.rollNumber, code: existing.code || a.rollNumber });
         rec = { ...existing, ...fields };
+        let note2 = `${a.student} updated on roll ${roll} — existing record kept, no duplicate.`;
+        if (hasFirebase && a.email && !existing.uid) {
+          // No login linked to this child yet (e.g. first app launch) — create the
+          // parent login, or link this child to a sibling's existing login.
+          note2 += await ensureParentLogin({ studentId: existing.id, email: a.email, parentName: a.parent, childName: a.student, roll, grade: a.grade || existing.grade });
+        } else if (existing.uid) {
+          note2 += " Their existing login is unchanged.";
+        }
         await store.deleteApp(a.id);
-        setMsg(`${a.student} updated on roll ${roll} — existing record kept, no duplicate. Their previous login is unchanged; use the Students list to re-send a password link if needed.`);
+        setMsg(note2);
         setList((l) => l.filter((x) => x.id !== a.id));
         return;
       }
@@ -597,17 +635,7 @@ function Admissions() {
       rec = await store.addStudent({ ...fields, rollNumber: roll, code: roll });
       let note = `${a.student} enrolled as roll ${roll}.`;
       if (hasFirebase && a.email) {
-        try {
-          const rand = Math.random().toString(36).slice(2, 12) + "Aa1!";
-          await createStudentAccount({ email: a.email, password: rand, studentId: rec.id, name: a.student, grade: a.grade || "", rollNumber: roll });
-          await resetPassword(a.email);
-          try { await sendWelcomeMail({ toEmail: a.email, toName: a.parent || a.student, rollNumber: roll, grade: a.grade }); } catch (e) { /* optional */ }
-          note += ` A “set your password” email was sent to ${a.email}.`;
-        } catch (e) {
-          if (String(e.code || "").includes("email-already-in-use")) {
-            try { await resetPassword(a.email); note += ` That email already had an account, a set-password link was re-sent to ${a.email}.`; } catch { note += ` (Enrolled; couldn't email ${a.email}.)`; }
-          } else { note += ` (Enrolled, but the login couldn't be created: ${e.message || e.code}.)`; }
-        }
+        note += await ensureParentLogin({ studentId: rec.id, email: a.email, parentName: a.parent, childName: a.student, roll, grade: a.grade });
       } else if (hasFirebase && !a.email) {
         note += ` No email on file, you can invite them later from the Students list.`;
       }

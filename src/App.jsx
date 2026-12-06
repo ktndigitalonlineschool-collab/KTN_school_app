@@ -24,6 +24,7 @@ import logo from "./assets/logo.png";
 import { hasFirebase } from "./lib/firebase";
 import { subscribeAuth, signOutUser, getDemoSession } from "./lib/auth";
 import * as store from "./lib/store";
+import { normRoll } from "./lib/util";
 import { notifySchool, sendApplicantConfirmation } from "./lib/drive";
 import { initGA, trackPage } from "./lib/analytics";
 
@@ -60,7 +61,7 @@ export default function App() {
       <PortalShell user={session} onLogout={logout}>
         {session.role === "admin" && <Admin />}
         {session.role === "teacher" && <Teacher user={session} />}
-        {session.role === "student" && <Student user={session} onLogout={logout} />}
+        {session.role === "student" && <StudentPortal session={session} onLogout={logout} />}
       </PortalShell>
     );
   }
@@ -114,6 +115,65 @@ function StatusScreen({ role, email, uid, onLogout }) {
         </div>
       </main>
     </div>
+  );
+}
+
+// One parent login can own several children. Show a "pick a child" entry page;
+// choosing one opens that child's full dashboard, with a "Switch child" button
+// to come back. A single-child parent goes straight to the dashboard.
+function StudentPortal({ session, onLogout }) {
+  const [kids, setKids] = useState(null);
+  const [sel, setSel] = useState(null);
+  useEffect(() => {
+    let live = true;
+    const ids = (session.childIds && session.childIds.length) ? session.childIds : (session.id ? [session.id] : []);
+    const fallback = [{ id: session.id, name: session.name, grade: session.grade, rollNumber: session.rollNumber }];
+    store.listChildren(ids).then((list) => {
+      if (!live) return;
+      const safe = (list && list.length) ? list : fallback;
+      setKids(safe);
+      setSel(safe.length === 1 ? safe[0].id : null);
+    }).catch(() => { if (live) { setKids(fallback); setSel(fallback[0].id); } });
+    return () => { live = false; };
+  }, [session.uid]);
+
+  if (!kids) return <p className="para" style={{ marginTop: 20 }}>Loading…</p>;
+
+  if (!sel) {
+    return (
+      <div style={{ marginTop: 6 }}>
+        <h2 style={{ fontFamily: "'Plus Jakarta Sans',sans-serif", fontSize: 21, fontWeight: 800, color: "var(--ink)", margin: "0 0 4px" }}>Who's learning today?</h2>
+        <p className="para" style={{ margin: "0 0 16px" }}>Choose a child to open their page. You can switch any time.</p>
+        <div style={{ display: "grid", gap: 12 }}>
+          {kids.map((k) => (
+            <button key={k.id} onClick={() => setSel(k.id)} className="card" style={{ textAlign: "left", display: "flex", alignItems: "center", gap: 14, padding: 16, cursor: "pointer", border: "1px solid var(--line)", background: "#fff" }}>
+              {k.photo
+                ? <img src={k.photo} alt={k.name} style={{ width: 54, height: 54, borderRadius: 16, objectFit: "cover", flexShrink: 0 }} />
+                : <div style={{ width: 54, height: 54, borderRadius: 16, background: "var(--tintBlue)", display: "flex", alignItems: "center", justifyContent: "center", color: "var(--azure)", fontFamily: "'Plus Jakarta Sans',sans-serif", fontWeight: 800, fontSize: 18, flexShrink: 0 }}>{(k.name || "?").split(" ").slice(0, 2).map((w) => w[0]).join("")}</div>}
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontFamily: "'Plus Jakarta Sans',sans-serif", fontWeight: 800, fontSize: 16 }}>{k.name}</div>
+                <div style={{ fontSize: 12.5, color: "var(--inkSoft)", marginTop: 2 }}>{k.grade || "—"}{(k.rollNumber || k.code) ? ` · Roll ${normRoll(k.rollNumber || k.code)}` : ""}{k.status === "inactive" ? " · not re-registered" : ""}</div>
+              </div>
+              <Icon name="chev" size={18} color="#2F6BFF" sw={2.4} />
+            </button>
+          ))}
+        </div>
+        <button className="btnGhost" onClick={onLogout} style={{ marginTop: 18, padding: "10px 18px", fontWeight: 600 }}>Log out</button>
+      </div>
+    );
+  }
+
+  const cur = kids.find((k) => k.id === sel) || kids[0];
+  const childUser = { ...session, id: cur.id, name: cur.name || session.name, grade: cur.grade || session.grade, rollNumber: cur.rollNumber || cur.code || "", role: "student" };
+  return (
+    <>
+      {kids.length > 1 && (
+        <button className="btnGhost" onClick={() => setSel(null)} style={{ marginBottom: 12, color: "var(--azure)", fontWeight: 700, fontSize: 13, display: "inline-flex", alignItems: "center", gap: 4 }}>
+          <span style={{ display: "inline-flex", transform: "rotate(180deg)" }}><Icon name="chev" size={14} color="#2F6BFF" sw={2.5} /></span> Switch child
+        </button>
+      )}
+      <Student key={cur.id} user={childUser} onLogout={onLogout} />
+    </>
   );
 }
 
