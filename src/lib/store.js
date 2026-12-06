@@ -677,6 +677,28 @@ export async function listClassLinksByGrade(grade) {
 
 /* ============ EBOOKS (NCERT/CBSE textbooks per grade) ============ */
 /* Files live in Google Drive; we store only a link record (grade, title, subject, url). */
+// ---- Syllabus (monthly teaching plan, one doc per grade + subject) ----
+function sylId(grade, subject) { return `${grade}__${subject}`; }
+export async function getSyllabus(grade, subject) {
+  const id = sylId(grade, subject);
+  if (hasFirebase) { const snap = await getDoc(doc(db, "syllabus", id)); return snap.exists() ? { id, ...snap.data() } : null; }
+  const all = lsGet("ktn_syllabus", {}); return all[id] || null;
+}
+export async function saveSyllabus(grade, subject, data) {
+  const id = sylId(grade, subject);
+  const rec = { grade, subject, overview: (data && data.overview) || "", plan: (data && Array.isArray(data.plan)) ? data.plan : [], updatedAt: new Date().toISOString() };
+  if (hasFirebase) { await setDoc(doc(db, "syllabus", id), rec, { merge: true }); return { id, ...rec }; }
+  const all = lsGet("ktn_syllabus", {}); all[id] = { id, ...rec }; lsSet("ktn_syllabus", all); return all[id];
+}
+export async function listSyllabusForGrade(grade) {
+  if (!grade) return [];
+  if (hasFirebase) { const snap = await getDocs(query(collection(db, "syllabus"), where("grade", "==", grade))); return snap.docs.map((d) => ({ id: d.id, ...d.data() })); }
+  const all = lsGet("ktn_syllabus", {}); return Object.values(all).filter((s) => s.grade === grade);
+}
+export async function listAllSyllabus() {
+  if (hasFirebase) { const snap = await getDocs(collection(db, "syllabus")); return snap.docs.map((d) => ({ id: d.id, ...d.data() })); }
+  const all = lsGet("ktn_syllabus", {}); return Object.values(all);
+}
 export async function addEbook(data) {
   const clean = {}; Object.keys(data || {}).forEach((k) => { clean[k] = data[k] == null ? "" : data[k]; });
   // Replace an existing entry with the same grade + subject + title (no duplicates).

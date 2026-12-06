@@ -25,16 +25,9 @@ export default function Home({ news, site, onGo, onLightbox }) {
   const rotRef = useRef(null);
   const voiceRef = useRef(null);
 
-  // KTN opened in 2019; "years strong" counts up by itself and ticks over on
-  // each anniversary (late Nov), not on Jan 1. Admin can still override it via
-  // Admin → Content (site.stats.years).
-  const yearsSince = (() => {
-    const now = new Date();
-    let y = now.getFullYear() - 2019;
-    const anniv = new Date(now.getFullYear(), 10, 29); // 29 Nov
-    if (now < anniv) y -= 1;                            // not reached yet this year
-    return Math.max(1, y);
-  })();
+  // KTN opened in 2019, so "years strong" counts up by itself each year.
+  // An admin can still override it via Admin → Content (site.stats.years).
+  const yearsSince = Math.max(1, new Date().getFullYear() - 2019);
   const sd = (site && site.stats) || {};
   const st = { years: sd.years || String(yearsSince), students: sd.students || "100+", grades: sd.grades || "7", free: sd.free || "Free" };
 
@@ -232,12 +225,17 @@ export default function Home({ news, site, onGo, onLightbox }) {
               See all <Icon name="chev" size={14} color="#2F6BFF" />
             </button>
           </div>
-          <div className="card lift" style={{ padding: 16 }}>
+          <div className="card lift" onClick={() => onGo("news")} style={{ padding: 16, cursor: "pointer" }}>
             <span className="pillBadge" style={{ background: "#FDEEDA", color: "#B76A0E" }}>
               <Icon name="pin" size={13} color="#B76A0E" sw={2.4} /> Pinned
             </span>
             <h3 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 16, fontWeight: 700, color: "var(--ink)", margin: "10px 0 6px" }}>{pinned.title}</h3>
-            <p className="para" style={{ margin: 0 }}>{pinned.body}</p>
+            <p className="para" style={{ margin: 0 }}>
+              {(pinned.body || "").length > 100 ? (pinned.body || "").slice(0, 100).replace(/\s+\S*$/, "") + "…" : pinned.body}
+            </p>
+            <div style={{ marginTop: 8, color: "var(--azure)", fontWeight: 700, fontSize: 12.5, display: "inline-flex", alignItems: "center", gap: 3 }}>
+              Read on News <Icon name="chev" size={13} color="#2F6BFF" sw={2.6} />
+            </div>
           </div>
         </div>
       )}

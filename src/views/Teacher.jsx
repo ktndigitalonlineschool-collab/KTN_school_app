@@ -597,6 +597,81 @@ function TeacherEbooks({ classes = [], specials = [] }) {
 }
 
 /* ---------------- Teacher shell ---------------- */
+// Academic-year month order (KTN year starts in February).
+const SYL_MONTHS = ["February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December", "January"];
+
+function TeacherSyllabus({ classes }) {
+  const units = (classes || []).filter((c) => c.subject);
+  const [pick, setPick] = useState(0);
+  const cur = units[pick] || null;
+  const [overview, setOverview] = useState("");
+  const [plan, setPlan] = useState([]);
+  const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    if (!cur) { setLoaded(true); return; }
+    setLoaded(false); setSaved(false);
+    store.getSyllabus(cur.grade || "", cur.subject).then((s) => {
+      setOverview((s && s.overview) || "");
+      setPlan(s && Array.isArray(s.plan) ? s.plan : []);
+      setLoaded(true);
+    }).catch(() => setLoaded(true));
+  }, [cur && cur.grade, cur && cur.subject]);
+
+  if (units.length === 0) return <div className="card" style={{ padding: 20, color: "var(--inkSoft)", fontSize: 14 }}>No classes are assigned to your account yet.</div>;
+
+  const lbl = { fontSize: 12, fontWeight: 700, color: "var(--ink)", display: "block", margin: "6px 0 6px" };
+  const addRow = () => { setSaved(false); setPlan((p) => [...p, { month: "", topic: "" }]); };
+  const setRow = (i, patch) => { setSaved(false); setPlan((p) => p.map((r, j) => (j === i ? { ...r, ...patch } : r))); };
+  const delRow = (i) => { setSaved(false); setPlan((p) => p.filter((_, j) => j !== i)); };
+
+  async function save() {
+    setBusy(true); setSaved(false);
+    try {
+      const clean = plan.filter((r) => r.month || (r.topic || "").trim());
+      clean.sort((a, b) => SYL_MONTHS.indexOf(a.month) - SYL_MONTHS.indexOf(b.month));
+      await store.saveSyllabus(cur.grade || "", cur.subject, { overview: overview.trim(), plan: clean });
+      setPlan(clean); setSaved(true);
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <>
+      {units.length > 1 && (
+        <div className="seg" style={{ marginBottom: 12 }}>
+          {units.map((c, i) => (<button key={i} className={pick === i ? "on" : ""} onClick={() => setPick(i)}>{c.grade ? `${c.grade} · ${c.subject}` : c.subject}</button>))}
+        </div>
+      )}
+      <p style={{ fontSize: 12.5, color: "var(--inkSoft)", margin: "0 0 12px" }}>
+        Plan what you'll cover each month for <b style={{ color: "var(--ink)" }}>{cur.subject}</b>{cur.grade ? ` · ${cur.grade}` : ""}. Students in this class see it on their page.
+      </p>
+      {!loaded ? <p className="para">Loading…</p> : (
+        <div className="card" style={{ padding: 16 }}>
+          <label style={lbl}>Year overview (optional)</label>
+          <textarea className="input" rows={2} value={overview} onChange={(e) => { setSaved(false); setOverview(e.target.value); }} placeholder="A sentence on the year's goals…" style={{ resize: "vertical" }} />
+          <label style={lbl}>Monthly plan</label>
+          {plan.length === 0 && <p style={{ fontSize: 12.5, color: "var(--inkSoft)", margin: "0 0 8px" }}>No months added yet. Tap “Add month”.</p>}
+          {plan.map((r, i) => (
+            <div key={i} style={{ display: "flex", gap: 8, marginBottom: 8, alignItems: "center" }}>
+              <select className="input" value={r.month} onChange={(e) => setRow(i, { month: e.target.value })} style={{ margin: 0, flex: "0 0 40%" }}>
+                <option value="">Month…</option>
+                {SYL_MONTHS.map((m) => <option key={m} value={m}>{m}</option>)}
+              </select>
+              <input className="input" value={r.topic} onChange={(e) => setRow(i, { topic: e.target.value })} placeholder="What you'll cover" style={{ margin: 0, flex: 1 }} />
+              <button className="btnGhost" onClick={() => delRow(i)} aria-label="Remove"><Icon name="trash" size={15} color="#FF6B5E" /></button>
+            </div>
+          ))}
+          <button className="btnGhost" onClick={addRow} style={{ color: "var(--azure)", fontWeight: 700, fontSize: 13, marginTop: 2 }}><Icon name="plus" size={14} color="#2F6BFF" sw={2.6} /> Add month</button>
+          <button className="btnP" onClick={save} disabled={busy} style={{ width: "100%", justifyContent: "center", marginTop: 12, opacity: busy ? 0.7 : 1 }}>{busy ? "Saving…" : "Save syllabus"}</button>
+          {saved && <div style={{ color: "#1E7A45", fontSize: 12.5, fontWeight: 700, marginTop: 8, textAlign: "center" }}>Saved ✓</div>}
+        </div>
+      )}
+    </>
+  );
+}
+
 export default function Teacher({ user }) {
   const [tab, setTab] = useState("today");
 
@@ -615,7 +690,7 @@ export default function Teacher({ user }) {
     </div>;
   }
 
-  const TABS = [["today", "Today", "home"], ["attendance", "Attendance", "check"], ["marks", "Marks", "award"], ["work", "Work", "book"], ["books", "Books", "book"], ["link", "Class link", "globe"]];
+  const TABS = [["today", "Today", "home"], ["attendance", "Attendance", "check"], ["marks", "Marks", "award"], ["work", "Work", "book"], ["books", "Books", "book"], ["syllabus", "Syllabus", "calendar"], ["link", "Class link", "globe"]];
   const norm = (s) => (s || "").toLowerCase().replace(/[^a-z]/g, "");
   const match = TEACHERS.find((t) => norm(t.name) === norm(user.name));
   const photo = (user.photo) || (match && match.photo) || "";
@@ -643,6 +718,7 @@ export default function Teacher({ user }) {
         ))}
       </div>
 
+      {tab === "syllabus" && <TeacherSyllabus classes={[...regular, ...specials]} />}
       {tab === "link" && <ClassLinks classes={regular} />}
       {tab === "books" && <TeacherEbooks classes={regular} specials={[...new Set(specials.map((a) => a.subject).filter(Boolean))]} />}
       {tab === "work" && <TeacherAssignments grades={[...new Set(regular.map((a) => a.grade))]} subject={regular[0] ? regular[0].subject : (user.subject || "")} />}

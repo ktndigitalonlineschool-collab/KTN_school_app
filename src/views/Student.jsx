@@ -35,6 +35,7 @@ export default function Student({ user }) {
   const [me, setMe] = useState(null);
   const [tab, setTab] = useState("today");
   const [ebooks, setEbooks] = useState([]);
+  const [syllabus, setSyllabus] = useState([]);
   const [loading, setLoading] = useState(true);
   const [viewer, setViewer] = useState(null);
   const [upId, setUpId] = useState(null);
@@ -51,13 +52,22 @@ export default function Student({ user }) {
       user.grade ? store.listClassLinksByGrade(user.grade) : Promise.resolve({}),
       store.getStudent(user.id).catch(() => null),
       user.grade ? store.listEbooksByGrade(user.grade).catch(() => []) : Promise.resolve([]),
-    ]).then(([m, a, t, n, ag, sb, cl, rec, eb]) => {
+      store.listAllSyllabus().catch(() => []),
+    ]).then(([m, a, t, n, ag, sb, cl, rec, eb, syl]) => {
       if (!live) return;
       setMarks(m); setAtt(a); setTt(t); setNews(n); setAsg(ag); setSubs(sb); setCls(cl); setMe(rec);
       setEbooks(eb || []); setLoading(false);
       // Also load textbooks for the student's extra / language classes (e.g. "Tamil Level 1").
       const extra = Array.isArray(rec && rec.extra) ? rec.extra : (Array.isArray(user.extra) ? user.extra : []);
       const mine = [user.grade, ...extra].filter(Boolean);
+      // Syllabus: my grade's subjects, plus any extra/language class I'm enrolled in.
+      const nrm = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const ne = extra.map(nrm).filter(Boolean);
+      setSyllabus((syl || []).filter((s) => {
+        if (s.grade && s.grade === user.grade) return true;
+        if (!s.grade) { const ns = nrm(s.subject); return ns && ne.some((e) => e === ns || e.startsWith(ns) || ns.startsWith(e)); }
+        return false;
+      }));
       const mergeIn = (items) => setEbooks((cur) => {
         const seen = new Set(cur.map((x) => x.id));
         return [...cur, ...items.filter((x) => x && !seen.has(x.id))];
@@ -158,7 +168,7 @@ export default function Student({ user }) {
 
       {/* TABS */}
       <div style={{ display: "flex", gap: 8, margin: "16px 0", flexWrap: "wrap" }}>
-        {[["today", "Today", "home"], ["attendance", "Attendance", "check"], ["marks", "Marks", "award"], ["work", "Work", "book"], ["books", "Books", "book"], ["profile", "Profile", "cap"]].map(([k, label, ic]) => (
+        {[["today", "Today", "home"], ["attendance", "Attendance", "check"], ["marks", "Marks", "award"], ["work", "Work", "book"], ["books", "Books", "book"], ["syllabus", "Syllabus", "calendar"], ["profile", "Profile", "cap"]].map(([k, label, ic]) => (
           <button key={k} className="btnP" onClick={() => setTab(k)} style={{ background: tab === k ? "var(--azure)" : "#fff", color: tab === k ? "#fff" : "var(--inkSoft)", border: "1px solid " + (tab === k ? "var(--azure)" : "var(--line)") }}>
             <Icon name={ic} size={15} color={tab === k ? "#fff" : "#52617A"} sw={2.4} /> {label}
           </button>
@@ -335,6 +345,31 @@ export default function Student({ user }) {
           <p className="para" style={{ margin: 0, fontSize: 13 }}>{pinned.body}</p>
         </div>
       </>)}
+      </>)}
+
+      {tab === "syllabus" && (<>
+        <h3 className="h2" style={{ margin: "4px 0 10px" }}>Monthly syllabus</h3>
+        {syllabus.filter((s) => s.overview || (s.plan && s.plan.length)).length === 0 ? (
+          <div className="card" style={{ padding: 20, textAlign: "center", color: "var(--inkSoft)", fontSize: 14 }}>
+            <Mascot size={70} style={{ margin: "0 auto 6px" }} />
+            <div>Your teachers haven't posted a syllabus yet.</div>
+          </div>
+        ) : syllabus.filter((s) => s.overview || (s.plan && s.plan.length)).map((s) => (
+          <div key={s.id} className="card" style={{ padding: 16, marginBottom: 10 }}>
+            <div style={{ fontFamily: "'Plus Jakarta Sans',sans-serif", fontWeight: 800, fontSize: 15.5, color: "var(--ink)" }}>{s.subject}</div>
+            {s.overview && <p className="para" style={{ margin: "6px 0 0", fontSize: 13 }}>{s.overview}</p>}
+            {Array.isArray(s.plan) && s.plan.length > 0 && (
+              <div style={{ marginTop: 10 }}>
+                {s.plan.map((r, i) => (
+                  <div key={i} style={{ display: "flex", gap: 10, padding: "7px 0", borderTop: i ? "1px solid var(--line)" : "none" }}>
+                    <div style={{ flex: "0 0 88px", fontSize: 12.5, fontWeight: 800, color: "var(--azure)" }}>{r.month}</div>
+                    <div style={{ flex: 1, fontSize: 13, color: "var(--ink)" }}>{r.topic}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
       </>)}
 
       {tab === "books" && (<>

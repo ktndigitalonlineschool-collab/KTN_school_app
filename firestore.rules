@@ -55,6 +55,12 @@ service cloud.firestore {
       allow read: if signedIn();
       allow write: if isTeacher() || isAdmin();
     }
+    // ---- Syllabus (monthly teaching plan per grade+subject) ----
+    // Students read; teachers and admins add / edit.
+    match /syllabus/{id} {
+      allow read: if signedIn();
+      allow write: if isTeacher() || isAdmin();
+    }
     match /directory/{id} {
       allow read: if true;
       allow write: if isAdmin();
