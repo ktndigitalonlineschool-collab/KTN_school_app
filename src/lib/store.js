@@ -87,6 +87,14 @@ export async function findStudentByRoll(roll) {
   const list = await listStudents();
   return (list || []).find((s) => normRoll(s.rollNumber || s.code) === r) || null;
 }
+// Set status=inactive for every active student not re-registered for `year`
+// (i.e. whose enrolledYear doesn't match). Returns how many were deactivated.
+export async function deactivateNotEnrolled(year) {
+  const all = await listStudents();
+  const targets = (all || []).filter((s) => s.status !== "inactive" && String(s.enrolledYear || "") !== String(year));
+  for (const s of targets) { await updateStudent(s.id, { status: "inactive" }); }
+  return targets.length;
+}
 export async function addStudent(s) {
   const code = s.code || genCode("S", s.grade);
   const rec = { ...s, code };
@@ -530,7 +538,7 @@ export async function promoteAll() {
 export const STUDENT_CSV_COLUMNS = [
   "rollNumber", "name", "grade", "nationality", "gender", "dob", "location",
   "emergencyContact", "postalAddress", "extra", "fatherName", "motherName",
-  "mobile", "email", "comments",
+  "mobile", "email", "comments", "status", "enrolledYear", "reapplyAt",
 ];
 
 // Update existing students (matched by roll number) and create any new ones.

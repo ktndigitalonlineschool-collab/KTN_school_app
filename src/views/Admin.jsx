@@ -149,6 +149,7 @@ function Students() {
   const [confirmProm, setConfirmProm] = useState(false);
   const [csvMsg, setCsvMsg] = useState("");
   const [csvBusy, setCsvBusy] = useState(false);
+  const [deactConfirm, setDeactConfirm] = useState(false);
   const [inviteMsg, setInviteMsg] = useState("");
   const csvRef = useRef(null);
   useEffect(() => { store.listStudents().then(setList); }, []);
@@ -159,7 +160,7 @@ function Students() {
     if (hasFirebase && password.length < 6) { setErr("Enter a password of at least 6 characters for the login."); return; }
     setBusy(true);
     try {
-      const profile = { ...form, name: form.name.trim(), email: form.email.trim(), rollNumber: roll.trim() };
+      const profile = { ...form, name: form.name.trim(), email: form.email.trim(), rollNumber: roll.trim(), status: "enrolled", enrolledYear: new Date().getFullYear(), reapplyAt: new Date().toISOString() };
       const rec = await store.addStudent(profile);
       if (hasFirebase) await createStudentAccount({ email: profile.email, password, studentId: rec.id, name: rec.name, grade: rec.grade });
       setList((l) => [...(l || []), rec]);
@@ -184,6 +185,12 @@ function Students() {
     finally { setPromoting(false); }
   }
   async function toggleFreeze(s) { const frozen = !s.frozen; await store.updateStudent(s.id, { frozen }); setList((l) => l.map((x) => (x.id === s.id ? { ...x, frozen } : x))); }
+  async function reactivate(s) { const y = new Date().getFullYear(); const ts = new Date().toISOString(); await store.updateStudent(s.id, { status: "enrolled", enrolledYear: y, reapplyAt: ts }); setList((l) => l.map((x) => (x.id === s.id ? { ...x, status: "enrolled", enrolledYear: y, reapplyAt: ts } : x))); }
+  async function runDeactivate() {
+    setDeactConfirm(false); setCsvBusy(true); setCsvMsg("");
+    try { const n = await store.deactivateNotEnrolled(new Date().getFullYear()); setList(await store.listStudents()); setCsvMsg(`Deactivated ${n} student${n === 1 ? "" : "s"} who haven't re-registered this year.`); }
+    finally { setCsvBusy(false); }
+  }
 
   const [editId, setEditId] = useState(null);
   const [editForm, setEditForm] = useState(EMPTY_STUDENT);
@@ -274,6 +281,8 @@ function Students() {
       emergencyContact: s.emergencyContact || "", postalAddress: s.postalAddress || "",
       extra: (s.extra || []).join("; "), fatherName: s.fatherName || "", motherName: s.motherName || "",
       mobile: s.mobile || "", email: s.email || "", comments: s.comments || "",
+      status: s.status === "inactive" ? "inactive" : "enrolled", enrolledYear: s.enrolledYear || "",
+      reapplyAt: s.reapplyAt || "",
     }));
     const csv = "\ufeff" + Papa.unparse(rows, { columns: store.STUDENT_CSV_COLUMNS });
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
@@ -298,8 +307,17 @@ function Students() {
   }
 
   const ql = q.trim().toLowerCase();
-  const match = (s) => !ql || (s.name || "").toLowerCase().includes(ql) || String(s.rollNumber || s.code || "").toLowerCase().includes(ql);
+  // Deactivated (not re-registered) students are hidden from the normal list;
+  // they only appear when you search, and are still in exports.
+  const match = (s) => {
+    const text = !ql || (s.name || "").toLowerCase().includes(ql) || String(s.rollNumber || s.code || "").toLowerCase().includes(ql);
+    if (!text) return false;
+    if (s.status === "inactive" && !ql) return false;
+    return true;
+  };
   const filtered = (list || []).filter(match);
+  const CURRENT_YEAR = new Date().getFullYear();
+  const notReReg = (list || []).filter((s) => s.status !== "inactive" && String(s.enrolledYear || "") !== String(CURRENT_YEAR));
   const graduated = filtered.filter((s) => s.grade === "Graduated");
   const special = filtered.filter((s) => s.grade === "Extra only");
   const unassigned = filtered.filter((s) => !s.grade || (!GRADES.includes(s.grade) && s.grade !== "Graduated" && s.grade !== "Extra only"));
@@ -387,6 +405,24 @@ function Students() {
         {csvMsg && <div style={{ fontSize: 12.5, color: "#0F5C33", fontWeight: 700, marginTop: 8 }}>{csvMsg}</div>}
       </div>
 
+      <div className="card" style={{ padding: 14, marginBottom: 16, background: "var(--tintAmber)", border: "none" }}>
+        <div style={{ fontSize: 13, color: "#8A5A12", fontWeight: 800, marginBottom: 4 }}>End of year, deactivate non-re-registered students</div>
+        <div style={{ fontSize: 12, color: "#6B4409", marginBottom: 10, lineHeight: 1.45 }}>
+          After re-registration closes, press this to deactivate everyone who hasn't re-registered for <b>{CURRENT_YEAR}</b>. They're hidden from this list and blocked from logging in until they re-apply (still in exports, and findable by search). {notReReg.length > 0 ? <b>{notReReg.length} not re-registered.</b> : "Everyone is re-registered."}
+        </div>
+        {!deactConfirm ? (
+          <button className="btnGhost" onClick={() => setDeactConfirm(true)} disabled={csvBusy || notReReg.length === 0} style={{ color: "#B4541E", fontWeight: 700, fontSize: 13, border: "1px solid #E7C39B", opacity: notReReg.length === 0 ? 0.5 : 1 }}>
+            <Icon name="logout" size={14} color="#B4541E" sw={2.3} /> Deactivate not-re-registered
+          </button>
+        ) : (
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <span style={{ fontSize: 12.5, fontWeight: 700, color: "#8A5A12" }}>Deactivate {notReReg.length} student{notReReg.length === 1 ? "" : "s"}?</span>
+            <button className="btnP" onClick={runDeactivate} disabled={csvBusy} style={{ background: "#C0392B" }}>Yes, deactivate</button>
+            <button className="btnGhost" onClick={() => setDeactConfirm(false)} style={{ fontWeight: 600 }}>Cancel</button>
+          </div>
+        )}
+      </div>
+
       <div style={{ position: "relative", marginBottom: 12 }}>
         <input className="input" placeholder="Search by name or roll number…" value={q} onChange={(e) => setQ(e.target.value)} style={{ margin: 0, paddingLeft: 12 }} />
       </div>
@@ -465,9 +501,11 @@ function Students() {
                   {s.rollNumber ? <span>Roll {normRoll(s.rollNumber)} · </span> : null}
                   <b style={{ color: "var(--azure)" }}>{hasFirebase ? (s.email || s.code) : s.code}</b>
                   {s.frozen ? <span style={{ color: "#B76A0E", fontWeight: 700 }}> · locked</span> : null}
+                  {s.status === "inactive" ? <span style={{ color: "#C0392B", fontWeight: 800 }}> · NOT RE-REGISTERED</span> : null}
                 </div>
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                {s.status === "inactive" && <button className="btnGhost" onClick={() => reactivate(s)} title="Reactivate (mark re-registered)" style={{ padding: 7 }}><Icon name="check" size={14} color="#1E9E5A" /></button>}
                 <button className="btnGhost" onClick={() => startEdit(s)} title="Edit student" style={{ padding: 7 }}><Icon name="edit" size={14} color="#2F6BFF" /></button>
                 {hasFirebase && <button className="btnGhost" onClick={() => invite(s)} title="Send set-password email" style={{ padding: 7 }}><Icon name="mail" size={14} color="#2F6BFF" /></button>}
                 <button className="btnGhost" onClick={() => toggleFreeze(s)} title={s.frozen ? "Unlock details (allow parent to edit)" : "Lock details"} style={{ padding: 7 }}>
@@ -535,12 +573,14 @@ function Admissions() {
     try {
       const fields = {
         name: a.name || a.student, grade: a.grade || "", status: "enrolled", frozen: false,
+        enrolledYear: new Date().getFullYear(), // marks them re-registered for this year
+        reapplyAt: new Date().toISOString(), // when this (re-)application was accepted
         nationality: a.nationality || "", gender: a.gender || "", dob: a.dob || "",
         location: a.location || "", emergencyContact: a.emergencyContact || "", postalAddress: a.postalAddress || "",
         extra: a.extra || [], fatherName: a.fatherName || "", motherName: a.motherName || "",
         mobile: a.mobile || a.phone || "", email: a.email || "", comments: a.comments || a.message || "",
       };
-      // Returning student: update the existing record (keep its id + roll) \u2014 never a duplicate.
+      // Returning student: update the existing record (keep its id + roll) — never a duplicate.
       let existing = null;
       if (a.returning && a.rollNumber) { try { existing = await store.findStudentByRoll(a.rollNumber); } catch (e) { /* fall through to new */ } }
       let rec, roll;
@@ -549,7 +589,7 @@ function Admissions() {
         await store.updateStudent(existing.id, { ...fields, rollNumber: existing.rollNumber || a.rollNumber, code: existing.code || a.rollNumber });
         rec = { ...existing, ...fields };
         await store.deleteApp(a.id);
-        setMsg(`${a.student} updated on roll ${roll} \u2014 existing record kept, no duplicate. Their previous login is unchanged; use the Students list to re-send a password link if needed.`);
+        setMsg(`${a.student} updated on roll ${roll} — existing record kept, no duplicate. Their previous login is unchanged; use the Students list to re-send a password link if needed.`);
         setList((l) => l.filter((x) => x.id !== a.id));
         return;
       }
@@ -597,7 +637,7 @@ function Admissions() {
         </div>
         {a.returning && a.rollNumber && (
           <div style={{ display: "inline-flex", alignItems: "center", gap: 6, marginTop: 9, fontSize: 11.5, fontWeight: 800, color: "#1E7A45", background: "#EAF7EF", borderRadius: 999, padding: "3px 10px" }}>
-            \u21a9 Returning \u00b7 roll {normRoll(a.rollNumber)} \u00b7 updates existing record
+            ↩ Returning · roll {normRoll(a.rollNumber)} · updates existing record
           </div>
         )}
         <div style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 16, fontWeight: 700, color: "var(--ink)", marginTop: 9 }}>{a.student}</div>
@@ -1158,6 +1198,93 @@ function TeacherProfiles() {
 }
 
 /* ---------- Site content (founders, history, home-page text) ---------- */
+// Manage the home-page popup notices (carousel). Stored in the site content
+// doc as popupNotices: [{ id, on, image, title, body, link, createdAt }].
+const NOTICE_EMPTY = { on: true, image: "", title: "", body: "", link: "" };
+function NoticesManager() {
+  const [list, setList] = useState([]);
+  const [loaded, setLoaded] = useState(false);
+  const [editing, setEditing] = useState(null); // "new" | index | null
+  const [draft, setDraft] = useState(NOTICE_EMPTY);
+  const [tab, setTab] = useState("");
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const lbl = { fontSize: 12, fontWeight: 700, color: "var(--ink)", display: "block", margin: "8px 0 6px" };
+
+  useEffect(() => {
+    store.getSiteContent().then((s) => { setList(s && Array.isArray(s.popupNotices) ? s.popupNotices : []); setLoaded(true); }).catch(() => setLoaded(true));
+  }, []);
+
+  async function persist(next) { setBusy(true); try { await store.saveSiteContent({ popupNotices: next }); setList(next); } finally { setBusy(false); } }
+  function openNew() { setDraft({ ...NOTICE_EMPTY }); setTab(""); setUrl(""); setEditing("new"); }
+  function openEdit(i) { const n = list[i]; setDraft({ ...n }); const lnk = n.link || ""; if (/^https?:\/\//i.test(lnk)) { setUrl(lnk); setTab(""); } else { setTab(lnk); setUrl(""); } setEditing(i); }
+
+  async function saveDraft() {
+    const link = (url.trim() || tab);
+    const d = { id: draft.id || ("n" + Date.now()), on: draft.on !== false, image: (draft.image || "").trim(), title: (draft.title || "").trim(), body: (draft.body || "").trim(), link };
+    if (!d.image && !d.title && !d.body) return;
+    const sig = (x) => (x.image || "") + "|" + (x.title || "") + "|" + (x.body || "");
+    let next;
+    if (editing === "new") { d.createdAt = Date.now(); next = [...list, d]; }
+    else { const orig = list[editing] || {}; d.createdAt = (sig(d) !== sig(orig) || !orig.createdAt) ? Date.now() : orig.createdAt; next = list.map((n, i) => (i === editing ? d : n)); }
+    await persist(next); setEditing(null);
+  }
+  async function del(i) { await persist(list.filter((_, j) => j !== i)); }
+  async function toggleOn(i) { await persist(list.map((n, j) => (j === i ? { ...n, on: !(n.on !== false) } : n))); }
+
+  if (!loaded) return <Section title="Home popups / notices"><p className="para">Loading…</p></Section>;
+
+  return (
+    <Section title="Home popups / notices">
+      {editing === null ? (<>
+        {list.length === 0 && <p style={{ fontSize: 12.5, color: "var(--inkSoft)", margin: "0 0 8px" }}>No notices yet. Add one to show a popup on the home page.</p>}
+        {list.map((n, i) => (
+          <div key={n.id || i} className="card" style={{ padding: 12, marginBottom: 8, display: "flex", alignItems: "center", gap: 10 }}>
+            {n.image ? <img src={n.image} alt="" style={{ width: 44, height: 44, borderRadius: 8, objectFit: "cover", flexShrink: 0 }} /> : <div style={{ width: 44, height: 44, borderRadius: 8, background: "var(--tintBlue)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icon name="info" size={20} color="#2F6BFF" /></div>}
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontWeight: 700, fontSize: 13.5, color: "var(--ink)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{n.title || n.body || "(image only)"}</div>
+              <div style={{ fontSize: 11.5, color: n.on !== false ? "#1E7A45" : "var(--inkSoft)", fontWeight: 700 }}>{n.on !== false ? "Showing" : "Hidden"}</div>
+            </div>
+            <button className="btnGhost" onClick={() => toggleOn(i)} title={n.on !== false ? "Hide" : "Show"} style={{ padding: 8 }}><Icon name={n.on !== false ? "check" : "x"} size={15} color={n.on !== false ? "#1E9E5A" : "#52617A"} /></button>
+            <button className="btnGhost" onClick={() => openEdit(i)} title="Edit" style={{ padding: 8 }}><Icon name="edit" size={15} color="#2F6BFF" /></button>
+            <button className="btnGhost" onClick={() => del(i)} title="Delete" style={{ padding: 8 }}><Icon name="trash" size={15} color="#FF6B5E" /></button>
+          </div>
+        ))}
+        <button className="btnP" onClick={openNew} disabled={busy} style={{ width: "100%", justifyContent: "center", marginTop: 4 }}><Icon name="plus" size={15} color="#fff" sw={2.5} /> Add notice</button>
+        <p style={{ fontSize: 11.5, color: "var(--inkSoft)", margin: "8px 2px 0" }}>Each notice shows for <b>5 days</b>, then stops. Several notices appear as a swipeable carousel. Visitors can close it (reappears next visit) or tap “Don't show again today”.</p>
+      </>) : (<>
+        <label style={lbl}>Image link (optional)</label>
+        <input className="input" value={draft.image} onChange={(e) => setDraft({ ...draft, image: e.target.value })} placeholder="https://… (poster/flyer image)" />
+        {(draft.image || "").trim() && <img src={draft.image.trim()} alt="preview" style={{ width: "100%", borderRadius: 10, margin: "2px 0 6px", border: "1px solid var(--line)" }} />}
+        <label style={lbl}>Title</label>
+        <input className="input" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="e.g. Annual Day 2026" />
+        <label style={lbl}>Message</label>
+        <textarea className="input" rows={3} value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} style={{ resize: "vertical" }} placeholder="Short message (optional if you have an image)" />
+        <label style={lbl}>Opens when clicked</label>
+        <select className="input" value={tab} onChange={(e) => setTab(e.target.value)}>
+          <option value="">— Nothing —</option>
+          <option value="news">News page</option>
+          <option value="apply">Apply page</option>
+          <option value="gallery">Gallery page</option>
+          <option value="about">About page</option>
+          <option value="classes">Classes page</option>
+          <option value="teachers">Teachers page</option>
+        </select>
+        <label style={lbl}>Or an external link (overrides the menu)</label>
+        <input className="input" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" />
+        <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer", margin: "10px 0 2px" }}>
+          <input type="checkbox" checked={draft.on !== false} onChange={(e) => setDraft({ ...draft, on: e.target.checked })} style={{ width: 18, height: 18 }} />
+          <span style={{ fontSize: 13, fontWeight: 600, color: "var(--ink)" }}>Show this notice now</span>
+        </label>
+        <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
+          <button className="btnGhost" onClick={() => setEditing(null)}>Cancel</button>
+          <button className="btnP" onClick={saveDraft} disabled={busy} style={{ flex: 1, justifyContent: "center" }}>{busy ? "Saving…" : editing === "new" ? "Add notice" : "Save changes"}</button>
+        </div>
+      </>)}
+    </Section>
+  );
+}
+
 function SiteContent() {
   const [loaded, setLoaded] = useState(false);
   const [taglines, setTaglines] = useState("");
@@ -1169,12 +1296,6 @@ function SiteContent() {
   const [calendarImage, setCalendarImage] = useState("");
   const [stats, setStats] = useState({ years: "6", students: "100+", grades: "7", free: "Free" });
   const [admissionsOpen, setAdmissionsOpen] = useState(false);
-  const [popupOn, setPopupOn] = useState(false);
-  const [popupTitle, setPopupTitle] = useState("");
-  const [popupBody, setPopupBody] = useState("");
-  const [popupTab, setPopupTab] = useState("");
-  const [popupUrl, setPopupUrl] = useState("");
-  const [popupMeta, setPopupMeta] = useState({ sig: "", createdAt: 0 }); // for the 5-day window
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -1190,11 +1311,6 @@ function SiteContent() {
       setCalendarImage(s.calendarImage || "");
       setStats(s.stats || { years: "6", students: "100+", grades: "7", free: "Free" });
       setAdmissionsOpen(s.admissionsOpen === true);
-      const p = s.popup || {};
-      setPopupOn(p.on === true); setPopupTitle(p.title || ""); setPopupBody(p.body || "");
-      const lnk = p.link || "";
-      if (/^https?:\/\//i.test(lnk)) { setPopupUrl(lnk); setPopupTab(""); } else { setPopupTab(lnk); setPopupUrl(""); }
-      setPopupMeta({ sig: (p.title || "").trim() + "|" + (p.body || "").trim(), createdAt: p.createdAt || 0 });
       setLoaded(true);
     });
   }, []);
@@ -1207,17 +1323,12 @@ function SiteContent() {
 
   async function save() {
     setBusy(true); setSaved(false);
-    // Stamp the popup's start date; reset the 5-day window only when the message changed.
-    const psig = popupTitle.trim() + "|" + popupBody.trim();
-    const pCreatedAt = (psig !== popupMeta.sig || !popupMeta.createdAt) ? Date.now() : popupMeta.createdAt;
     try {
       await store.saveSiteContent({
         taglines: taglines.split("\n").map((x) => x.trim()).filter(Boolean),
         teach: teach.split("\n").map((x) => x.trim()).filter(Boolean),
         press, leaderMessage: leader, founders, milestones, calendarImage, stats, admissionsOpen,
-        popup: { on: popupOn, title: popupTitle.trim(), body: popupBody.trim(), link: (popupUrl.trim() || popupTab), createdAt: pCreatedAt },
       });
-      setPopupMeta({ sig: psig, createdAt: pCreatedAt });
       setSaved(true);
     } finally { setBusy(false); }
   }
@@ -1239,31 +1350,7 @@ function SiteContent() {
         </p>
       </Section>
 
-      <Section title="Home popup / notice box">
-        <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer", padding: "2px 0 8px" }}>
-          <input type="checkbox" checked={popupOn} onChange={(e) => setPopupOn(e.target.checked)} style={{ width: 18, height: 18, flexShrink: 0 }} />
-          <span style={{ fontSize: 13.5, fontWeight: 700, color: "var(--ink)" }}>Show a popup on the home page</span>
-        </label>
-        <label style={lbl}>Title</label>
-        <input className="input" value={popupTitle} onChange={(e) => setPopupTitle(e.target.value)} placeholder="e.g. Admissions open for 2027!" />
-        <label style={lbl}>Message</label>
-        <textarea className="input" rows={3} value={popupBody} onChange={(e) => setPopupBody(e.target.value)} style={{ resize: "vertical" }} placeholder="Short message shown in the popup…" />
-        <label style={lbl}>Opens when clicked</label>
-        <select className="input" value={popupTab} onChange={(e) => setPopupTab(e.target.value)}>
-          <option value="">— Nothing (just a notice) —</option>
-          <option value="news">News page</option>
-          <option value="apply">Apply page</option>
-          <option value="gallery">Gallery page</option>
-          <option value="about">About page</option>
-          <option value="classes">Classes page</option>
-          <option value="teachers">Teachers page</option>
-        </select>
-        <label style={lbl}>Or an external link (overrides the menu above)</label>
-        <input className="input" value={popupUrl} onChange={(e) => setPopupUrl(e.target.value)} placeholder="https://…" />
-        <p style={{ fontSize: 11.5, color: "var(--inkSoft)", margin: "4px 2px 0" }}>
-          A new message shows for <b>5 days</b>, then stops on its own. For each visitor, closing it hides it for a day. Changing the title or message starts a fresh 5-day window.
-        </p>
-      </Section>
+      <NoticesManager />
       <Section title="Home, rotating taglines (one per line)">
         <textarea className="input" rows={4} value={taglines} onChange={(e) => setTaglines(e.target.value)} style={{ resize: "vertical" }} />
       </Section>

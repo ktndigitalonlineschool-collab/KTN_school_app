@@ -60,7 +60,7 @@ export default function App() {
       <PortalShell user={session} onLogout={logout}>
         {session.role === "admin" && <Admin />}
         {session.role === "teacher" && <Teacher user={session} />}
-        {session.role === "student" && <Student user={session} />}
+        {session.role === "student" && <Student user={session} onLogout={logout} />}
       </PortalShell>
     );
   }

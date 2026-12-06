@@ -24,11 +24,12 @@ function Ring({ pct, color = "#fff", track = "rgba(255,255,255,.28)", size = 66 
   );
 }
 
-export default function Student({ user }) {
+export default function Student({ user, onLogout }) {
   const [marks, setMarks] = useState([]);
   const [att, setAtt] = useState([]);
   const [tt, setTt] = useState([]);
-  const [dayFilter, setDayFilter] = useState("");
+  const [openDays, setOpenDays] = useState({});
+  const [openBooks, setOpenBooks] = useState({});
   const [news, setNews] = useState([]);
   const [asg, setAsg] = useState([]);
   const [subs, setSubs] = useState({});
@@ -146,7 +147,17 @@ export default function Student({ user }) {
   const DAY_ORDER = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const weekRows = [...tt].sort((a, b) => DAY_ORDER.indexOf(a.day) - DAY_ORDER.indexOf(b.day));
   const todayRows = weekRows.filter((r) => r.day === today);
-  const weekShown = dayFilter ? weekRows.filter((r) => r.day === dayFilter) : weekRows;
+  const byDay = {};
+  weekRows.forEach((r) => { (byDay[r.day] = byDay[r.day] || []).push(r); });
+  const daysWithClasses = DAY_ORDER.filter((d) => byDay[d]);
+  const dayOpen = (d) => (openDays[d] !== undefined ? openDays[d] : d === today);
+  const toggleDay = (d) => setOpenDays((o) => ({ ...o, [d]: !dayOpen(d) }));
+  // Textbooks grouped by subject (main + extra), each a collapsible section.
+  const booksBySubject = {};
+  ebooks.forEach((e) => { const k = e.subject || e.grade || "General"; (booksBySubject[k] = booksBySubject[k] || []).push(e); });
+  const bookSubjects = Object.keys(booksBySubject);
+  const bkOpen = (s) => !!openBooks[s];
+  const toggleBook = (s) => setOpenBooks((o) => ({ ...o, [s]: !o[s] }));
 
   function classCard(r, key) {
     const cl = cls[r.subject];
@@ -186,6 +197,27 @@ export default function Student({ user }) {
   const pinned = news.find((n) => n.pinned) || news[0];
 
   if (loading) return <p className="para" style={{ marginTop: 20 }}>Loading your dashboard…</p>;
+
+  // Blocked: student was deactivated (did not re-register for the year).
+  if (me && me.status === "inactive") {
+    return (
+      <div className="card" style={{ padding: 24, marginTop: 20, textAlign: "center", maxWidth: 440, margin: "20px auto 0" }}>
+        <Mascot size={64} style={{ margin: "0 auto 10px" }} />
+        <img src={logo} alt="KTN" style={{ height: 34, margin: "0 auto 14px", display: "block" }} />
+        <h2 style={{ fontFamily: "'Plus Jakarta Sans',sans-serif", fontSize: 20, fontWeight: 800, color: "var(--ink)", margin: "0 0 10px" }}>Your enrolment isn't confirmed</h2>
+        <p className="para" style={{ margin: "0 0 8px" }}>
+          Hi {String(user.name || "").split(" ")[0] || "there"}, we don't have your re-registration for this year yet, so your classes and books are paused for now.
+        </p>
+        <p className="para" style={{ margin: "0 0 18px" }}>
+          To continue, please re-apply on our website using your roll number. Once we confirm it, your dashboard will reopen with all your classes.
+        </p>
+        <div style={{ background: "var(--tintBlue)", borderRadius: 12, padding: "10px 12px", fontSize: 12.5, color: "var(--inkSoft)", marginBottom: 18 }}>
+          Your roll number: <b style={{ color: "var(--azure)" }}>{normRoll(user.rollNumber || user.code) || "—"}</b>
+        </div>
+        <button className="btnGhost" onClick={onLogout} style={{ margin: "0 auto", padding: "10px 18px", fontWeight: 600 }}>Log out</button>
+      </div>
+    );
+  }
 
   return (
     <>
@@ -227,25 +259,31 @@ export default function Student({ user }) {
         </div>
       ) : todayRows.map((r, i) => classCard(r, "today-" + i))}
 
-      {/* THIS WEEK'S CLASSES */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, margin: "24px 0 10px" }}>
-        <h3 className="h2" style={{ margin: 0 }}>This week's classes</h3>
-        {weekRows.length > 0 && (
-          <select value={dayFilter} onChange={(e) => setDayFilter(e.target.value)} className="input"
-            style={{ margin: 0, width: "auto", fontSize: 13, padding: "7px 10px", fontWeight: 600 }}>
-            <option value="">All days</option>
-            {DAY_ORDER.filter((d) => weekRows.some((r) => r.day === d)).map((d) => <option key={d} value={d}>{d}</option>)}
-          </select>
-        )}
-      </div>
+      {/* THIS WEEK'S CLASSES — tap a day to open / close it */}
+      <h3 className="h2" style={{ margin: "24px 0 10px" }}>This week's classes</h3>
       {weekRows.length === 0 ? (
         <div className="card" style={{ padding: 20, textAlign: "center", color: "var(--inkSoft)", fontSize: 14 }}>
           <Mascot size={72} style={{ margin: "0 auto 6px" }} />
           <div>No classes scheduled yet.</div>
         </div>
-      ) : weekShown.length === 0 ? (
-        <div className="card" style={{ padding: 18, textAlign: "center", color: "var(--inkSoft)", fontSize: 14 }}>No classes on {dayFilter}.</div>
-      ) : weekShown.map((r, i) => classCard(r, "week-" + i))}
+      ) : daysWithClasses.map((d) => {
+        const open = dayOpen(d);
+        const col = DAYCOL[d] || "#2F6BFF";
+        const n = byDay[d].length;
+        return (
+          <div key={d} style={{ marginBottom: 8 }}>
+            <button onClick={() => toggleDay(d)} className="card" style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 14px", cursor: "pointer", textAlign: "left", borderColor: d === today ? "var(--azure)" : "var(--line)" }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+                <span style={{ fontSize: 11, fontWeight: 800, color: "#fff", background: col, padding: "3px 10px", borderRadius: 999 }}>{d}</span>
+                <span style={{ fontWeight: 700, fontSize: 14, color: "var(--ink)" }}>{n} class{n > 1 ? "es" : ""}</span>
+                {d === today && <span style={{ fontSize: 9.5, fontWeight: 800, color: "#fff", background: "var(--azure)", padding: "2px 7px", borderRadius: 999 }}>TODAY</span>}
+              </span>
+              <span style={{ display: "inline-flex", transform: open ? "rotate(-90deg)" : "rotate(90deg)", transition: "transform .15s" }}><Icon name="chev" size={16} color="#52617A" sw={2.4} /></span>
+            </button>
+            {open && <div style={{ marginTop: 8 }}>{byDay[d].map((r, i) => classCard(r, d + "-" + i))}</div>}
+          </div>
+        );
+      })}
 
       </>)}
 
@@ -407,16 +445,32 @@ export default function Student({ user }) {
             <Mascot size={70} style={{ margin: "0 auto 6px" }} />
             <div>No textbooks added yet.</div>
           </div>
-        ) : ebooks.map((e) => (
-          <div key={e.id} className="card" style={{ padding: 14, marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}>
-            <div style={{ width: 42, height: 42, borderRadius: 12, background: "var(--tintBlue)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icon name="book" size={19} color="#2F6BFF" sw={2.2} /></div>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontFamily: "'Plus Jakarta Sans',sans-serif", fontWeight: 700, fontSize: 14 }}>{e.title}</div>
-              <div style={{ fontSize: 12, color: "var(--inkSoft)" }}>{e.subject || e.grade || "General"}</div>
+        ) : bookSubjects.map((subj) => {
+          const open = bkOpen(subj);
+          const items = booksBySubject[subj];
+          return (
+            <div key={subj} style={{ marginBottom: 8 }}>
+              <button onClick={() => toggleBook(subj)} className="card" style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 14px", cursor: "pointer", textAlign: "left" }}>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                  <span style={{ width: 34, height: 34, borderRadius: 10, background: "var(--tintBlue)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icon name="book" size={17} color="#2F6BFF" sw={2.2} /></span>
+                  <span style={{ fontWeight: 800, fontSize: 14.5, color: "var(--ink)" }}>{subj}</span>
+                  <span style={{ fontSize: 12, color: "var(--inkSoft)", fontWeight: 600 }}>{items.length} book{items.length > 1 ? "s" : ""}</span>
+                </span>
+                <span style={{ display: "inline-flex", flexShrink: 0, transform: open ? "rotate(-90deg)" : "rotate(90deg)", transition: "transform .15s" }}><Icon name="chev" size={16} color="#52617A" sw={2.4} /></span>
+              </button>
+              {open && <div style={{ marginTop: 8 }}>{items.map((e) => (
+                <div key={e.id} className="card" style={{ padding: 14, marginBottom: 8, display: "flex", alignItems: "center", gap: 12 }}>
+                  <div style={{ width: 42, height: 42, borderRadius: 12, background: "var(--tintBlue)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}><Icon name="book" size={19} color="#2F6BFF" sw={2.2} /></div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontFamily: "'Plus Jakarta Sans',sans-serif", fontWeight: 700, fontSize: 14 }}>{e.title}</div>
+                    {e.sub && <div style={{ fontSize: 12, color: "var(--inkSoft)" }}>{e.sub}</div>}
+                  </div>
+                  <a href={e.openUrl || e.link} target="_blank" rel="noopener noreferrer" className="btnP" style={{ textDecoration: "none", background: "var(--tintBlue)", color: "var(--azure)", padding: "9px 12px" }}><Icon name="globe" size={14} color="#2F6BFF" sw={2.3} /> Open</a>
+                </div>
+              ))}</div>}
             </div>
-            <a href={e.openUrl || e.link} target="_blank" rel="noopener noreferrer" className="btnP" style={{ textDecoration: "none", background: "var(--tintBlue)", color: "var(--azure)", padding: "9px 12px" }}><Icon name="globe" size={14} color="#2F6BFF" sw={2.3} /> Open</a>
-          </div>
-        ))}
+          );
+        })}
       </>)}
 
       {tab === "profile" && (<>

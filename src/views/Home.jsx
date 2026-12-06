@@ -76,7 +76,7 @@ export default function Home({ news, site, onGo, onLightbox }) {
 
   return (
     <>
-      <Popup popup={site && site.popup} onGo={onGo} />
+      <Popup notices={(site && (site.popupNotices && site.popupNotices.length ? site.popupNotices : (site.popup && site.popup.on ? [site.popup] : []))) || []} onGo={onGo} />
       {/* HERO */}
       <div className="hero">
         <div className="blob" style={{ top: -45, right: -30, width: 160, height: 160, background: "rgba(255,255,255,.13)" }} />
