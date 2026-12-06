@@ -431,8 +431,15 @@ function TeacherEbooks({ classes = [], specials = [] }) {
   const [list, setList] = useState(null);     // manually-added (Firestore) books
   const [drive, setDrive] = useState([]);      // auto-listed from Drive
   const [driveErr, setDriveErr] = useState("");
-  const [cat, setCat] = useState(categories[0] || "");
-  const [subject, setSubject] = useState(subjects[0] || "");
+  // One toggle across the teacher's classes (same control as Attendance/Marks).
+  const units = [
+    ...classes.filter((c) => c.grade).map((c) => ({ grade: c.grade, subject: c.subject || "", label: `${c.grade} · ${c.subject || ""}`.trim(), special: false })),
+    ...specials.map((s) => ({ grade: s, subject: "", label: s, special: true })),
+  ];
+  const [pick, setPick] = useState(0);
+  const cur = units.length ? units[Math.min(pick, units.length - 1)] : null;
+  const cat = cur ? cur.grade : (categories[0] || "");
+  const subject = cur ? cur.subject : "";
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
   const [open, setOpen] = useState(false);
@@ -505,8 +512,14 @@ function TeacherEbooks({ classes = [], specials = [] }) {
 
   if (list === null) return <p className="para">Loading…</p>;
   const all = [...drive, ...list];
+  const shown = cur ? all.filter((e) => e.grade === cur.grade && (cur.special || !e.subject || e.subject === cur.subject)) : all;
   return (
     <>
+      {units.length > 1 && (
+        <div className="seg" style={{ marginBottom: 12 }}>
+          {units.map((u, i) => (<button key={i} className={pick === i ? "on" : ""} onClick={() => setPick(i)}>{u.label}</button>))}
+        </div>
+      )}
       {hasDrive && (
         <div className="card" style={{ padding: "11px 14px", marginBottom: 12, background: "#EAF1FF", border: "none", fontSize: 12.5, color: "#1B327E" }}>
           <b>Automatic:</b> books load straight from the school's Drive. Please wait a few seconds for them to load.
@@ -525,14 +538,7 @@ function TeacherEbooks({ classes = [], specials = [] }) {
             <div style={{ fontSize: 13, fontWeight: 700 }}>Add a textbook</div>
             <button className="btnGhost" onClick={() => setOpen(false)}><Icon name="x" size={15} color="#52617A" /></button>
           </div>
-          {categories.length > 1 && (<><label style={lbl}>Class</label>
-            <select className="input" value={cat} onChange={(e) => setCat(e.target.value)}>{categories.map((c) => <option key={c}>{c}</option>)}</select></>)}
-          {!isSpecial(cat) && (<>
-            <label style={lbl}>Subject</label>
-            {subjects.length > 1
-              ? <select className="input" value={subject} onChange={(e) => setSubject(e.target.value)}>{subjects.map((s) => <option key={s}>{s}</option>)}</select>
-              : <input className="input" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="e.g. English" />}
-          </>)}
+          <div style={{ fontSize: 12, color: "var(--inkSoft)", marginBottom: 8 }}>Adding to <b style={{ color: "var(--ink)" }}>{cur ? cur.label : (cat || "—")}</b></div>
           <label style={lbl}>Title</label>
           <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. English — Marigold (or 'Grade 3 English books')" />
           <label style={lbl}>Drive link (a file, or a shared folder)</label>
@@ -543,12 +549,12 @@ function TeacherEbooks({ classes = [], specials = [] }) {
         </div>
       )}
 
-      {all.length === 0 ? (
+      {shown.length === 0 ? (
         <div className="card" style={{ padding: 22, textAlign: "center", color: "var(--inkSoft)", fontSize: 14 }}>
           <Mascot size={70} style={{ margin: "0 auto 6px" }} />
-          <div>{hasDrive ? "No books found in Drive yet. Add PDFs to your class folder in KTN Books." : "No textbooks yet. Add your first one above."}</div>
+          <div>{hasDrive ? "No books for this class yet. Add PDFs to its folder in KTN Books, or add a link below." : "No textbooks for this class yet. Add your first one above."}</div>
         </div>
-      ) : all.map((e) => e.fromDrive ? (dEditId === e.id ? (
+      ) : shown.map((e) => e.fromDrive ? (dEditId === e.id ? (
         <div key={e.id} className="card" style={{ padding: 12, marginBottom: 8, borderColor: "var(--azure)" }}>
           <input className="input" value={dName} onChange={(ev) => setDName(ev.target.value)} placeholder="File name" />
           <div style={{ display: "flex", gap: 8 }}>
