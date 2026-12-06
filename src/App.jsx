@@ -124,6 +124,7 @@ function StatusScreen({ role, email, uid, onLogout }) {
 function StudentPortal({ session, onLogout }) {
   const [kids, setKids] = useState(null);
   const [sel, setSel] = useState(null);
+  const [todayMap, setTodayMap] = useState({}); // childId -> number of classes today
   useEffect(() => {
     let live = true;
     const ids = (session.childIds && session.childIds.length) ? session.childIds : (session.id ? [session.id] : []);
@@ -136,6 +137,34 @@ function StudentPortal({ session, onLogout }) {
     }).catch(() => { if (live) { setKids(fallback); setSel(fallback[0].id); } });
     return () => { live = false; };
   }, [session.uid]);
+
+  // How many classes each child has today (grade timetable + their extra classes),
+  // so the picker can flag who has a class without opening each child.
+  useEffect(() => {
+    if (!kids || kids.length < 1) return;
+    let live = true;
+    const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const today = DAYS[new Date().getDay()];
+    const nrm = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    (async () => {
+      const grades = [...new Set(kids.map((k) => k.grade).filter(Boolean))];
+      const [extraTt, ...gradeTts] = await Promise.all([
+        store.getTimetable("Extra Classes").catch(() => []),
+        ...grades.map((g) => store.getTimetable(g).catch(() => [])),
+      ]);
+      const byGrade = {}; grades.forEach((g, i) => { byGrade[g] = gradeTts[i] || []; });
+      const map = {};
+      kids.forEach((k) => {
+        if (k.status === "inactive") { map[k.id] = 0; return; }
+        const rows = byGrade[k.grade] || [];
+        const ne = (Array.isArray(k.extra) ? k.extra : []).map(nrm).filter(Boolean);
+        const extraRows = (extraTt || []).filter((r) => { const ns = nrm(r.subject); return ns && ne.some((e) => e === ns || e.startsWith(ns) || ns.startsWith(e)); });
+        map[k.id] = [...rows, ...extraRows].filter((r) => r.day === today).length;
+      });
+      if (live) setTodayMap(map);
+    })();
+    return () => { live = false; };
+  }, [kids]);
 
   if (!kids) return <p className="para" style={{ marginTop: 20 }}>Loading…</p>;
 
@@ -153,6 +182,14 @@ function StudentPortal({ session, onLogout }) {
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontFamily: "'Plus Jakarta Sans',sans-serif", fontWeight: 800, fontSize: 16 }}>{k.name}</div>
                 <div style={{ fontSize: 12.5, color: "var(--inkSoft)", marginTop: 2 }}>{k.grade || "—"}{(k.rollNumber || k.code) ? ` · Roll ${normRoll(k.rollNumber || k.code)}` : ""}{k.status === "inactive" ? " · not re-registered" : ""}</div>
+                {k.status !== "inactive" && todayMap[k.id] > 0 && (
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: 5, marginTop: 7, background: "#E9F8EF", color: "#1E7A45", fontSize: 11.5, fontWeight: 800, padding: "3px 9px", borderRadius: 999 }}>
+                    <Icon name="book" size={12} color="#1E9E5A" sw={2.4} /> {todayMap[k.id]} class{todayMap[k.id] === 1 ? "" : "es"} today
+                  </div>
+                )}
+                {k.status !== "inactive" && todayMap[k.id] === 0 && (
+                  <div style={{ fontSize: 11.5, color: "var(--inkSoft)", marginTop: 7 }}>No class today</div>
+                )}
               </div>
               <Icon name="chev" size={18} color="#2F6BFF" sw={2.4} />
             </button>
