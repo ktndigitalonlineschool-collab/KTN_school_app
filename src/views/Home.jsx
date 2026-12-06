@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import Icon from "../data/icons.jsx";
 import Mascot from "../components/Mascot.jsx";
+import Popup from "../components/Popup.jsx";
 import { TEACH, TEACH_COLORS, ROTATING, VOICES, PRESS } from "../data/content";
 import { TEACHERS } from "../data/teachers";
 import { GALLERY } from "../data/gallery";
@@ -82,6 +83,7 @@ export default function Home({ news, site, onGo, onLightbox }) {
 
   return (
     <>
+      <Popup popup={site && site.popup} onGo={onGo} />
       {/* HERO */}
       <div className="hero">
         <div className="blob" style={{ top: -45, right: -30, width: 160, height: 160, background: "rgba(255,255,255,.13)" }} />

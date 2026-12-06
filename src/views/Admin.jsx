@@ -1169,6 +1169,11 @@ function SiteContent() {
   const [calendarImage, setCalendarImage] = useState("");
   const [stats, setStats] = useState({ years: "6", students: "100+", grades: "7", free: "Free" });
   const [admissionsOpen, setAdmissionsOpen] = useState(false);
+  const [popupOn, setPopupOn] = useState(false);
+  const [popupTitle, setPopupTitle] = useState("");
+  const [popupBody, setPopupBody] = useState("");
+  const [popupTab, setPopupTab] = useState("");
+  const [popupUrl, setPopupUrl] = useState("");
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -1184,6 +1189,10 @@ function SiteContent() {
       setCalendarImage(s.calendarImage || "");
       setStats(s.stats || { years: "6", students: "100+", grades: "7", free: "Free" });
       setAdmissionsOpen(s.admissionsOpen === true);
+      const p = s.popup || {};
+      setPopupOn(p.on === true); setPopupTitle(p.title || ""); setPopupBody(p.body || "");
+      const lnk = p.link || "";
+      if (/^https?:\/\//i.test(lnk)) { setPopupUrl(lnk); setPopupTab(""); } else { setPopupTab(lnk); setPopupUrl(""); }
       setLoaded(true);
     });
   }, []);
@@ -1201,6 +1210,7 @@ function SiteContent() {
         taglines: taglines.split("\n").map((x) => x.trim()).filter(Boolean),
         teach: teach.split("\n").map((x) => x.trim()).filter(Boolean),
         press, leaderMessage: leader, founders, milestones, calendarImage, stats, admissionsOpen,
+        popup: { on: popupOn, title: popupTitle.trim(), body: popupBody.trim(), link: (popupUrl.trim() || popupTab) },
       });
       setSaved(true);
     } finally { setBusy(false); }
@@ -1220,6 +1230,32 @@ function SiteContent() {
         </label>
         <p style={{ fontSize: 11.5, color: "var(--inkSoft)", margin: "4px 2px 0" }}>
           Tick or untick, then press <b>Save</b> below. This opens or closes the public Apply page for everyone right away, no rebuild needed.
+        </p>
+      </Section>
+
+      <Section title="Home popup / notice box">
+        <label style={{ display: "flex", alignItems: "center", gap: 10, cursor: "pointer", padding: "2px 0 8px" }}>
+          <input type="checkbox" checked={popupOn} onChange={(e) => setPopupOn(e.target.checked)} style={{ width: 18, height: 18, flexShrink: 0 }} />
+          <span style={{ fontSize: 13.5, fontWeight: 700, color: "var(--ink)" }}>Show a popup on the home page</span>
+        </label>
+        <label style={lbl}>Title</label>
+        <input className="input" value={popupTitle} onChange={(e) => setPopupTitle(e.target.value)} placeholder="e.g. Admissions open for 2027!" />
+        <label style={lbl}>Message</label>
+        <textarea className="input" rows={3} value={popupBody} onChange={(e) => setPopupBody(e.target.value)} style={{ resize: "vertical" }} placeholder="Short message shown in the popup…" />
+        <label style={lbl}>Opens when clicked</label>
+        <select className="input" value={popupTab} onChange={(e) => setPopupTab(e.target.value)}>
+          <option value="">— Nothing (just a notice) —</option>
+          <option value="news">News page</option>
+          <option value="apply">Apply page</option>
+          <option value="gallery">Gallery page</option>
+          <option value="about">About page</option>
+          <option value="classes">Classes page</option>
+          <option value="teachers">Teachers page</option>
+        </select>
+        <label style={lbl}>Or an external link (overrides the menu above)</label>
+        <input className="input" value={popupUrl} onChange={(e) => setPopupUrl(e.target.value)} placeholder="https://…" />
+        <p style={{ fontSize: 11.5, color: "var(--inkSoft)", margin: "4px 2px 0" }}>
+          Each visitor sees it once; closing hides it for a day. Changing the title or message makes it show again.
         </p>
       </Section>
       <Section title="Home, rotating taglines (one per line)">
