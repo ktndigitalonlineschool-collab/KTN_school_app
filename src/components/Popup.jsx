@@ -7,6 +7,7 @@ import Icon from "../data/icons.jsx";
 //   backdrop) closes it and hides it for 24h. The dismissal is keyed to the
 //   message text, so editing the message makes it show again.
 const DAY = 24 * 60 * 60 * 1000;
+const WINDOW = 5 * DAY; // a notice shows for at most 5 days after it's set
 function hashStr(s) {
   let h = 0;
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
@@ -16,14 +17,16 @@ function hashStr(s) {
 export default function Popup({ popup, onGo }) {
   const [show, setShow] = useState(false);
   const hasContent = !!(popup && popup.on && (popup.title || popup.body));
+  // Stops showing 5 days after it was set, regardless of whether anyone closed it.
+  const expired = !!(popup && popup.createdAt && Date.now() - popup.createdAt >= WINDOW);
   const key = hasContent ? "ktn_popup_" + hashStr((popup.title || "") + "|" + (popup.body || "")) : "";
 
   useEffect(() => {
-    if (!hasContent) { setShow(false); return; }
+    if (!hasContent || expired) { setShow(false); return; }
     let dismissed = 0;
     try { dismissed = Number(localStorage.getItem(key)) || 0; } catch (e) { /* ignore */ }
     setShow(Date.now() - dismissed > DAY);
-  }, [hasContent, key]);
+  }, [hasContent, expired, key]);
 
   if (!show) return null;
 

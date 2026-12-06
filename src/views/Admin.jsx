@@ -1174,6 +1174,7 @@ function SiteContent() {
   const [popupBody, setPopupBody] = useState("");
   const [popupTab, setPopupTab] = useState("");
   const [popupUrl, setPopupUrl] = useState("");
+  const [popupMeta, setPopupMeta] = useState({ sig: "", createdAt: 0 }); // for the 5-day window
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -1193,6 +1194,7 @@ function SiteContent() {
       setPopupOn(p.on === true); setPopupTitle(p.title || ""); setPopupBody(p.body || "");
       const lnk = p.link || "";
       if (/^https?:\/\//i.test(lnk)) { setPopupUrl(lnk); setPopupTab(""); } else { setPopupTab(lnk); setPopupUrl(""); }
+      setPopupMeta({ sig: (p.title || "").trim() + "|" + (p.body || "").trim(), createdAt: p.createdAt || 0 });
       setLoaded(true);
     });
   }, []);
@@ -1205,13 +1207,17 @@ function SiteContent() {
 
   async function save() {
     setBusy(true); setSaved(false);
+    // Stamp the popup's start date; reset the 5-day window only when the message changed.
+    const psig = popupTitle.trim() + "|" + popupBody.trim();
+    const pCreatedAt = (psig !== popupMeta.sig || !popupMeta.createdAt) ? Date.now() : popupMeta.createdAt;
     try {
       await store.saveSiteContent({
         taglines: taglines.split("\n").map((x) => x.trim()).filter(Boolean),
         teach: teach.split("\n").map((x) => x.trim()).filter(Boolean),
         press, leaderMessage: leader, founders, milestones, calendarImage, stats, admissionsOpen,
-        popup: { on: popupOn, title: popupTitle.trim(), body: popupBody.trim(), link: (popupUrl.trim() || popupTab) },
+        popup: { on: popupOn, title: popupTitle.trim(), body: popupBody.trim(), link: (popupUrl.trim() || popupTab), createdAt: pCreatedAt },
       });
+      setPopupMeta({ sig: psig, createdAt: pCreatedAt });
       setSaved(true);
     } finally { setBusy(false); }
   }
@@ -1255,7 +1261,7 @@ function SiteContent() {
         <label style={lbl}>Or an external link (overrides the menu above)</label>
         <input className="input" value={popupUrl} onChange={(e) => setPopupUrl(e.target.value)} placeholder="https://…" />
         <p style={{ fontSize: 11.5, color: "var(--inkSoft)", margin: "4px 2px 0" }}>
-          Each visitor sees it once; closing hides it for a day. Changing the title or message makes it show again.
+          A new message shows for <b>5 days</b>, then stops on its own. For each visitor, closing it hides it for a day. Changing the title or message starts a fresh 5-day window.
         </p>
       </Section>
       <Section title="Home, rotating taglines (one per line)">
