@@ -180,7 +180,7 @@ function Students() {
   }
   async function promote() {
     setPromoting(true); setPromoteMsg("");
-    try { const n = await store.promoteAll(); setPromoteMsg(`Promoted ${n} students. Grade 7 students are now marked as graduated.`); setList(await store.listStudents()); setConfirmProm(false); }
+    try { const n = await store.promoteAll(); setPromoteMsg(`Promoted ${n} students. Grade 8 students are now marked as graduated.`); setList(await store.listStudents()); setConfirmProm(false); }
     catch (e) { setPromoteMsg(e.message || "Promotion failed."); }
     finally { setPromoting(false); }
   }
@@ -414,7 +414,7 @@ function Students() {
           </button>
         </div>
         <div style={{ fontSize: 11, color: "#1E7A45", marginTop: 8, lineHeight: 1.4 }}>
-          Grade must be written as “Grade 1” … “Grade 7”. Extra-curriculum: separate items with a semicolon (e.g. “Hindi Level 1; Drawing”).
+          Grade must be written as “Grade 1” … “Grade 8”. Extra-curriculum: separate items with a semicolon (e.g. “Hindi Level 1; Drawing”).
         </div>
         {csvMsg && <div style={{ fontSize: 12.5, color: "#0F5C33", fontWeight: 700, marginTop: 8 }}>{csvMsg}</div>}
       </div>
@@ -455,7 +455,7 @@ function Students() {
 
       <div className="card" style={{ padding: 14, marginBottom: 16, background: "#FDEEDA", border: "none" }}>
         <div style={{ fontSize: 13, color: "#8A6A00", fontWeight: 700, marginBottom: 4 }}>New academic year</div>
-        <div style={{ fontSize: 12, color: "#8A6A00", marginBottom: 10, lineHeight: 1.45 }}>Move every student up one grade (Grade 1→2 … Grade 6→7, Grade 7→Graduated). Do this once, at the start of a new year.</div>
+        <div style={{ fontSize: 12, color: "#8A6A00", marginBottom: 10, lineHeight: 1.45 }}>Move every student up one grade (Grade 1→2 … Grade 7→8, Grade 8→Graduated). Do this once, at the start of a new year.</div>
         {!confirmProm ? (
           <button className="btnGhost" onClick={() => { setConfirmProm(true); setPromoteMsg(""); }} style={{ color: "#8A6A00", fontWeight: 700, fontSize: 13, border: "1px solid #E4C877" }}>Promote all students…</button>
         ) : (

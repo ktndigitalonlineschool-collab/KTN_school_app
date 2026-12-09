@@ -1,5 +1,5 @@
 // School content & timetable data.
-export const TT_ORDER = ["Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5", "Grade 6", "Grade 7", "Extra Classes"];
+export const TT_ORDER = ["Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5", "Grade 6", "Grade 7", "Grade 8", "Extra Classes"];
 
 export const TT = {
  "Grade 1": [
@@ -142,6 +142,7 @@ export const TT = {
    "6:00\u20137:00 PM"
   ]
  ],
+ "Grade 8": [],
  "Extra Classes": [
   [
    "Hindi Level 1",
