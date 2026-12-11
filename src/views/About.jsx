@@ -3,9 +3,9 @@ import Mascot from "../components/Mascot.jsx";
 import logo from "../assets/logo.png";
 import { MILESTONES } from "../data/content";
 
-const STATS = [["2019", "Founded"], ["100+", "Students / year"], ["1–7", "Grade levels"], ["Free", "Always"]];
+const STATS = [["2019", "Founded"], ["100+", "Students / year"], ["1–8", "Grade levels"], ["Free", "Always"]];
 const OFFER = [
-  ["book", "CBSE core subjects", "Mathematics, English, EVS and Social Science, following the NCERT–CBSE framework for Grades 1–7."],
+  ["book", "CBSE core subjects", "Mathematics, English, Science and Social Science, following the NCERT–CBSE framework for Grades 1–7."],
   ["lang", "Indian languages", "Tamil, Hindi and Telugu, keeping children connected to their mother tongue and heritage."],
   ["spark", "Special classes", "Classical dance, Carnatic music, drawing, computer studies, Korean language and yoga."],
   ["award", "Real exams & certificates", "Quarterly, half-yearly and annual exams with report cards and certificates, just like an Indian school."],
