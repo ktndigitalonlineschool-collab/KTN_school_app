@@ -29,7 +29,7 @@ export default function Home({ news, site, onGo, onLightbox }) {
   // An admin can still override it via Admin → Content (site.stats.years).
   const yearsSince = Math.max(1, new Date().getFullYear() - 2019);
   const sd = (site && site.stats) || {};
-  const st = { years: sd.years || String(yearsSince), students: sd.students || "100+", grades: sd.grades || "7", free: sd.free || "Free" };
+  const st = { years: sd.years || String(yearsSince), students: sd.students || "100+", grades: sd.grades || "8", free: sd.free || "Free" };
 
   useEffect(() => {
     if (reduce) return;
