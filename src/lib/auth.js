@@ -134,7 +134,9 @@ export async function demoLoginAdmin(passcode) {
 export async function demoLoginTeacher(code) {
   const s = await findStaffByCode((code || "").trim());
   if (!s) throw new Error("No teacher found with that code.");
-  const u = { role: "teacher", id: s.id, name: s.name, code: s.code, grades: s.grades || [], subject: s.subject || "" };
+  const u = { role: "teacher", id: s.id, name: s.name, code: s.code, grades: s.grades || [], assignments: Array.isArray(s.assignments)
+      ? s.assignments
+      : [], subject: s.subject || "" };
   setDemoSession(u); return u;
 }
 export async function demoLoginStudent(code) {
