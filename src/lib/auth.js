@@ -33,6 +33,9 @@ function sessionFromRole(user, roleData) {
     rollNumber: roleData.rollNumber || "",
     subject: roleData.subject,
     grades: roleData.grades || [],
+    assignments: Array.isArray(roleData.assignments)
+  ? roleData.assignments
+  : [],
     joined: roleData.joined || "",
   };
 }
