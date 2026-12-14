@@ -701,7 +701,21 @@ export default function Teacher({ user }) {
   const match = TEACHERS.find((t) => norm(t.name) === norm(user.name));
   const photo = (user.photo) || (match && match.photo) || "";
   const first = (user.name || "Teacher").split(" ")[0];
-  const roleSummary = regular.length ? (regular.length > 1 ? `${regular[0].subject} · ${regular.length} classes` : `${regular[0].subject} · ${regular[0].grade}`) : (specials.length ? specials.map((s) => s.subject).join(", ") : "");
+  const regularSubjects = [
+  ...new Set(regular.map((a) => a.subject).filter(Boolean))
+];
+
+const roleSummary = regular.length
+  ? (
+      regular.length > 1
+        ? `${regularSubjects.join(" & ")} · ${regular.length} classes`
+        : `${regular[0].subject} · ${regular[0].grade}`
+    )
+  : (
+      specials.length
+        ? specials.map((s) => s.subject).join(", ")
+        : ""
+    );
   const expYears = user.joined ? new Date().getFullYear() - parseInt(user.joined, 10) : 0;
 
   return (
