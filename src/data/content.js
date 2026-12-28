@@ -234,22 +234,10 @@ export const TT = {
    "Thu",
    "8:20\u20139:20 PM"
   ],
-  [
-   "General Knowledge",
-   "Yashi",
-   "Fri",
-   "5:00\u20136:00 PM"
-  ],
-  [
-   "Yoga Class",
-   "Nidhi",
-   "Sat",
-   "8:00\u20139:00 AM"
-  ]
  ]
 };
 
-export const TEACH = ["Tamil","Hindi","Telugu","Mathematics","English","EVS","Social Science","Classical Dance","Carnatic Music","Drawing","Korean","Yoga","Computer Studies"];
+export const TEACH = ["Tamil","Hindi","Telugu","Mathematics","English","EVS","Social Science","Classical Dance","Carnatic Music","Drawing","Korean","Robotics","Computer Studies"];
 export const TEACH_COLORS = ["#2F6BFF","#FF6B5E","#1E9E5A","#F5921E","#1B327E"];
 export const ROTATING = ["Indian CBSE curriculum","Tamil \u00b7 Hindi \u00b7 Telugu","Dance, music & art","100% free, always"];
 export const DAYCOL = { Mon:"#2F6BFF", Tue:"#1E9E5A", Wed:"#B76A0E", Thu:"#7A3FF2", Fri:"#FF6B5E", Sat:"#0E9BAA", Sun:"#E0457B" };
