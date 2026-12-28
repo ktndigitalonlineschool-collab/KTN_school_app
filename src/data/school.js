@@ -33,13 +33,13 @@ export const CORE_SUBJECTS = Array.from(
   new Set([].concat(...Object.values(SUBJECTS_BY_GRADE)))
 );
 
-// Special / extra classes (no Grade 1–7; level- or activity-based).
+// Special / extra classes (no Grade 1–8; level- or activity-based).
 export const SPECIAL_CLASSES = [
   "Hindi Level 1", "Hindi Level 2", "Hindi Level 3", "Hindi Level 4",
   "Telugu Level 1", "Telugu Level 2", "Telugu Level 3", "Telugu Level 4",
   "Tamil Level 1", "Tamil Level 2", "Tamil Level 3", "Tamil Level 4",
   "Kannada", "Korean", "Computer", "Classical Dance", "Carnatic Music", "Drawing",
-  "Yoga", "General Knowledge",
+  "Robotics",
 ];
 
 // A teacher's classes are stored as assignments: { subject, grade }.
