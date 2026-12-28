@@ -7,7 +7,7 @@ const STATS = [["2019", "Founded"], ["100+", "Students / year"], ["1–8", "Grad
 const OFFER = [
   ["book", "CBSE core subjects", "Mathematics, English, Science and Social Science, following the NCERT–CBSE framework for Grades 1–7."],
   ["lang", "Indian languages", "Tamil, Hindi and Telugu, keeping children connected to their mother tongue and heritage."],
-  ["spark", "Special classes", "Classical dance, Carnatic music, drawing, computer studies, Korean language and yoga."],
+  ["spark", "Special classes", "Classical dance, Carnatic music, drawing, computer studies, Korean language and Robotics."],
   ["award", "Real exams & certificates", "Quarterly, half-yearly and annual exams with report cards and certificates, just like an Indian school."],
 ];
 const CONTACT = [
